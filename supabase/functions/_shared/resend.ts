@@ -2,6 +2,9 @@ type ConfirmationEmailInput = {
   reservationId: string
   email: string
   patientName: string
+  phone: string | null
+  birthDate: string | null
+  age: number | null
   mode: string
   unitName: string
   startsAt: string
@@ -10,6 +13,31 @@ type ConfirmationEmailInput = {
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!)
 const formatDateTime = (value: string) => new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date(value))
+const formatBirthDate = (value: string | null) => value ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`)) : 'Não informado'
+const display = (value: string | null) => value?.trim() || 'Não informado'
+
+export function createWhatsAppConfirmationLink(input: ConfirmationEmailInput) {
+  const configuredNumber = Deno.env.get('NUTRITIONIST_WHATSAPP')
+  if (!configuredNumber) throw new Error('resend_whatsapp_config')
+  const digits = configuredNumber.replace(/\D/g, '')
+  if (!digits) throw new Error('resend_whatsapp_config')
+  const professionalNumber = digits.startsWith('55') ? digits : `55${digits}`
+  const birthDate = formatBirthDate(input.birthDate)
+  const dateTime = formatDateTime(input.startsAt)
+  const message = [
+    'Olá! Quero confirmar minha consulta Nutri Broow.',
+    `Paciente: ${input.patientName}`,
+    `E-mail: ${input.email}`,
+    `Telefone: ${display(input.phone)}`,
+    `Nascimento: ${birthDate}`,
+    `Idade: ${input.age === null ? 'Não informada' : `${input.age} anos`}`,
+    `Unidade: ${input.unitName}`,
+    `Modalidade: ${input.mode}`,
+    `Data e horário: ${dateTime}`,
+    `Reserva: ${input.reservationId}`,
+  ].join('\n')
+  return `https://wa.me/${professionalNumber}?text=${encodeURIComponent(message)}`
+}
 
 export async function sendConfirmationEmail(input: ConfirmationEmailInput) {
   const apiKey = Deno.env.get('RESEND_API_KEY')
@@ -19,13 +47,23 @@ export async function sendConfirmationEmail(input: ConfirmationEmailInput) {
   if (!clinicEmail) throw new Error('resend_clinic_recipient_config')
 
   const patientName = escapeHtml(input.patientName)
+  const patientEmail = escapeHtml(input.email)
+  const phone = display(input.phone)
+  const birthDate = formatBirthDate(input.birthDate)
+  const age = input.age === null ? 'Não informada' : `${input.age} anos`
   const mode = escapeHtml(input.mode)
   const unitName = escapeHtml(input.unitName)
   const dateTime = formatDateTime(input.startsAt)
+  const whatsappUrl = createWhatsAppConfirmationLink(input)
   const subject = 'Consulta confirmada — Nutri Broow'
-  const patientText = `Olá, ${input.patientName}.\n\nSua consulta Nutri Broow foi confirmada.\n\nData e horário: ${dateTime}\nModalidade: ${input.mode}\nUnidade: ${input.unitName}\nDuração: 45 minutos\n\nPara reagendar, entre em contato pelo WhatsApp: (21) 98096-6678. O reagendamento depende de outra data e horário disponíveis.\n\nAté breve!`
-  const patientHtml = `<p>Olá, ${patientName}.</p><p>Sua consulta <strong>Nutri Broow</strong> foi confirmada.</p><p><strong>Data e horário:</strong> ${escapeHtml(dateTime)}<br><strong>Modalidade:</strong> ${mode}<br><strong>Unidade:</strong> ${unitName}<br><strong>Duração:</strong> 45 minutos</p><p>Para reagendar, entre em contato pelo WhatsApp: <a href="https://wa.me/5521980966678">(21) 98096-6678</a>. O reagendamento depende de outra data e horário disponíveis.</p><p>Até breve!</p>`
-  const clinicText = `Novo agendamento confirmado — Nutri Broow\n\nPaciente: ${input.patientName}\nE-mail: ${input.email}\nData e horário: ${dateTime}\nModalidade: ${input.mode}\nUnidade: ${input.unitName}\nDuração: 45 minutos\nReserva: ${input.reservationId}`
+  const bookingText = `Paciente: ${input.patientName}\nE-mail: ${input.email}\nTelefone: ${phone}\nNascimento: ${birthDate}\nIdade: ${age}\nData e horário: ${dateTime}\nModalidade: ${input.mode}\nUnidade: ${input.unitName}\nDuração: 45 minutos\nReserva: ${input.reservationId}`
+  const bookingHtml = `<strong>Paciente:</strong> ${patientName}<br><strong>E-mail:</strong> ${patientEmail}<br><strong>Telefone:</strong> ${escapeHtml(phone)}<br><strong>Nascimento:</strong> ${escapeHtml(birthDate)}<br><strong>Idade:</strong> ${escapeHtml(age)}<br><strong>Data e horário:</strong> ${escapeHtml(dateTime)}<br><strong>Modalidade:</strong> ${mode}<br><strong>Unidade:</strong> ${unitName}<br><strong>Duração:</strong> 45 minutos<br><strong>Reserva:</strong> ${escapeHtml(input.reservationId)}`
+  const ctaText = `Clique no link abaixo para confirmar a consulta:\n${whatsappUrl}`
+  const ctaHtml = `Clique no link abaixo para confirmar a consulta:<br><a href="${escapeHtml(whatsappUrl)}">Confirmar consulta pelo WhatsApp</a>`
+  const patientText = `Olá, ${input.patientName}.\n\nSua consulta Nutri Broow foi confirmada.\n\n${bookingText}\n\n${ctaText}\n\nAté breve!`
+  const patientHtml = `<p>Olá, ${patientName}.</p><p>Sua consulta <strong>Nutri Broow</strong> foi confirmada.</p><p>${bookingHtml}</p><p>${ctaHtml}</p><p>Até breve!</p>`
+  const clinicText = `Novo agendamento confirmado — Nutri Broow\n\n${bookingText}\n\n${ctaText}`
+  const clinicHtml = `<p><strong>Novo agendamento confirmado — Nutri Broow</strong></p><p>${bookingHtml}</p><p>${ctaHtml}</p>`
   const send = async (body: Record<string, unknown>, idempotencyKey: string) => {
     const response = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -41,7 +79,7 @@ export async function sendConfirmationEmail(input: ConfirmationEmailInput) {
     return payload.id
   }
   await send({ from, to: [input.email], subject, html: patientHtml, text: patientText }, `nutri-broow-confirmation-patient-${input.reservationId}`)
-  const clinicMessageId = await send({ from, to: [clinicEmail], subject: `Novo agendamento confirmado — ${input.unitName}`, text: clinicText }, `nutri-broow-confirmation-clinic-${input.reservationId}`)
+  const clinicMessageId = await send({ from, to: [clinicEmail], subject: `Novo agendamento confirmado — ${input.unitName}`, html: clinicHtml, text: clinicText }, `nutri-broow-confirmation-clinic-${input.reservationId}`)
   return { id: clinicMessageId }
 }
 

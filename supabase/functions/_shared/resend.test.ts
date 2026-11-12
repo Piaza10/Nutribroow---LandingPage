@@ -1,9 +1,12 @@
-import { sendConfirmationEmail } from './resend.ts'
+import { createWhatsAppConfirmationLink, sendConfirmationEmail } from './resend.ts'
 
 const input = {
   reservationId: 'reservation-1',
   email: 'ana@example.com',
   patientName: 'Ana <Silva>',
+  phone: '(21) 98888-7777',
+  birthDate: '1994-05-15',
+  age: 32,
   mode: 'online',
   unitName: 'Consultório próprio',
   startsAt: '2026-10-01T15:00:00.000Z',
@@ -15,10 +18,12 @@ Deno.test('sends patient and clinic confirmations with appointment unit', async 
   const originalKey = Deno.env.get('RESEND_API_KEY')
   const originalFrom = Deno.env.get('RESEND_FROM_EMAIL')
   const originalClinicEmail = Deno.env.get('CLINIC_NOTIFICATION_EMAIL')
+  const originalWhatsApp = Deno.env.get('NUTRITIONIST_WHATSAPP')
   const captured: Request[] = []
   Deno.env.set('RESEND_API_KEY', 're_test_key')
   Deno.env.set('RESEND_FROM_EMAIL', 'Nutri Broow <agendamento@nutribroow.com>')
   Deno.env.set('CLINIC_NOTIFICATION_EMAIL', 'clinica@example.com')
+  Deno.env.set('NUTRITIONIST_WHATSAPP', '(21) 98096-6678')
   globalThis.fetch = (async (resource, init) => {
     captured.push(new Request(resource, init))
     return new Response(JSON.stringify({ id: `email-${captured.length}` }), { status: 201, headers: { 'content-type': 'application/json' } })
@@ -36,14 +41,24 @@ Deno.test('sends patient and clinic confirmations with appointment unit', async 
     if (patientPayload.to[0] !== input.email) throw new Error('expected patient recipient')
     if (!patientPayload.html.includes('Ana &lt;Silva&gt;')) throw new Error('expected escaped patient name')
     if (!patientPayload.text.includes('Unidade: Consultório próprio')) throw new Error('expected appointment unit for patient')
+    if (!patientPayload.text.includes('Telefone: (21) 98888-7777')) throw new Error('expected patient phone for patient')
+    if (!patientPayload.text.includes('Nascimento: 15/05/1994')) throw new Error('expected birth date for patient')
+    if (!patientPayload.text.includes('Idade: 32 anos')) throw new Error('expected age for patient')
+    if (!patientPayload.html.includes('Clique no link abaixo para confirmar a consulta')) throw new Error('expected WhatsApp CTA for patient')
+    if (!patientPayload.html.includes('https://wa.me/5521980966678?text=')) throw new Error('expected normalized WhatsApp link')
     if (clinicPayload.to[0] !== 'clinica@example.com') throw new Error('expected clinic recipient')
     if (!clinicPayload.text.includes('Unidade: Consultório próprio')) throw new Error('expected appointment unit for clinic')
+    if (!clinicPayload.text.includes('Telefone: (21) 98888-7777')) throw new Error('expected patient phone for clinic')
+    if (!clinicPayload.text.includes('Nascimento: 15/05/1994')) throw new Error('expected birth date for clinic')
+    if (!clinicPayload.text.includes('Idade: 32 anos')) throw new Error('expected age for clinic')
+    if (!clinicPayload.html?.includes('Clique no link abaixo para confirmar a consulta')) throw new Error('expected WhatsApp CTA for clinic')
     if (!clinicPayload.text.includes('quinta-feira, 1 de outubro de 2026 às 12:00')) throw new Error('expected Sao Paulo date and time')
   } finally {
     globalThis.fetch = originalFetch
     if (originalKey === undefined) Deno.env.delete('RESEND_API_KEY'); else Deno.env.set('RESEND_API_KEY', originalKey)
     if (originalFrom === undefined) Deno.env.delete('RESEND_FROM_EMAIL'); else Deno.env.set('RESEND_FROM_EMAIL', originalFrom)
     if (originalClinicEmail === undefined) Deno.env.delete('CLINIC_NOTIFICATION_EMAIL'); else Deno.env.set('CLINIC_NOTIFICATION_EMAIL', originalClinicEmail)
+    if (originalWhatsApp === undefined) Deno.env.delete('NUTRITIONIST_WHATSAPP'); else Deno.env.set('NUTRITIONIST_WHATSAPP', originalWhatsApp)
   }
 })
 
@@ -51,8 +66,12 @@ Deno.test('does not include the API key when Resend rejects a request', async ()
   const originalFetch = globalThis.fetch
   const originalKey = Deno.env.get('RESEND_API_KEY')
   const originalFrom = Deno.env.get('RESEND_FROM_EMAIL')
+  const originalClinicEmail = Deno.env.get('CLINIC_NOTIFICATION_EMAIL')
+  const originalWhatsApp = Deno.env.get('NUTRITIONIST_WHATSAPP')
   Deno.env.set('RESEND_API_KEY', 're_secret_that_must_not_leak')
   Deno.env.set('RESEND_FROM_EMAIL', 'Nutri Broow <agendamento@nutribroow.com>')
+  Deno.env.set('CLINIC_NOTIFICATION_EMAIL', 'clinica@example.com')
+  Deno.env.set('NUTRITIONIST_WHATSAPP', '5521980966678')
   globalThis.fetch = (async () => new Response('invalid', { status: 422 })) as typeof fetch
 
   try {
@@ -64,5 +83,69 @@ Deno.test('does not include the API key when Resend rejects a request', async ()
     globalThis.fetch = originalFetch
     if (originalKey === undefined) Deno.env.delete('RESEND_API_KEY'); else Deno.env.set('RESEND_API_KEY', originalKey)
     if (originalFrom === undefined) Deno.env.delete('RESEND_FROM_EMAIL'); else Deno.env.set('RESEND_FROM_EMAIL', originalFrom)
+    if (originalClinicEmail === undefined) Deno.env.delete('CLINIC_NOTIFICATION_EMAIL'); else Deno.env.set('CLINIC_NOTIFICATION_EMAIL', originalClinicEmail)
+    if (originalWhatsApp === undefined) Deno.env.delete('NUTRITIONIST_WHATSAPP'); else Deno.env.set('NUTRITIONIST_WHATSAPP', originalWhatsApp)
+  }
+})
+
+Deno.test('fails the whole confirmation when the professional notification is rejected', async () => {
+  const originalFetch = globalThis.fetch
+  const originalKey = Deno.env.get('RESEND_API_KEY')
+  const originalFrom = Deno.env.get('RESEND_FROM_EMAIL')
+  const originalClinicEmail = Deno.env.get('CLINIC_NOTIFICATION_EMAIL')
+  const originalWhatsApp = Deno.env.get('NUTRITIONIST_WHATSAPP')
+  let calls = 0
+  Deno.env.set('RESEND_API_KEY', 're_test_key')
+  Deno.env.set('RESEND_FROM_EMAIL', 'Nutri Broow <agendamento@nutribroow.com>')
+  Deno.env.set('CLINIC_NOTIFICATION_EMAIL', 'clinica@example.com')
+  Deno.env.set('NUTRITIONIST_WHATSAPP', '5521980966678')
+  globalThis.fetch = (async () => {
+    calls += 1
+    return calls === 1
+      ? new Response(JSON.stringify({ id: 'patient-message' }), { status: 201, headers: { 'content-type': 'application/json' } })
+      : new Response('unavailable', { status: 503 })
+  }) as typeof fetch
+
+  try {
+    await sendConfirmationEmail(input).then(
+      () => { throw new Error('expected professional notification failure') },
+      (error) => {
+        if (!(error instanceof Error) || error.message !== 'resend_email_503') throw error
+      },
+    )
+    if (calls !== 2) throw new Error('expected both sends to be attempted')
+  } finally {
+    globalThis.fetch = originalFetch
+    if (originalKey === undefined) Deno.env.delete('RESEND_API_KEY'); else Deno.env.set('RESEND_API_KEY', originalKey)
+    if (originalFrom === undefined) Deno.env.delete('RESEND_FROM_EMAIL'); else Deno.env.set('RESEND_FROM_EMAIL', originalFrom)
+    if (originalClinicEmail === undefined) Deno.env.delete('CLINIC_NOTIFICATION_EMAIL'); else Deno.env.set('CLINIC_NOTIFICATION_EMAIL', originalClinicEmail)
+    if (originalWhatsApp === undefined) Deno.env.delete('NUTRITIONIST_WHATSAPP'); else Deno.env.set('NUTRITIONIST_WHATSAPP', originalWhatsApp)
+  }
+})
+
+Deno.test('builds a URL-encoded WhatsApp confirmation link with normalized Brazilian number', () => {
+  const originalWhatsApp = Deno.env.get('NUTRITIONIST_WHATSAPP')
+  Deno.env.set('NUTRITIONIST_WHATSAPP', '(21) 98096-6678')
+  try {
+    const link = createWhatsAppConfirmationLink(input)
+    if (!link.startsWith('https://wa.me/5521980966678?text=')) throw new Error('expected normalized wa.me URL')
+    const text = new URL(link).searchParams.get('text')
+    if (!text?.includes('Paciente: Ana <Silva>')) throw new Error('expected patient name in WhatsApp message')
+    if (!text.includes('Telefone: (21) 98888-7777')) throw new Error('expected phone in WhatsApp message')
+    if (!text.includes('Nascimento: 15/05/1994')) throw new Error('expected birth date in WhatsApp message')
+  } finally {
+    if (originalWhatsApp === undefined) Deno.env.delete('NUTRITIONIST_WHATSAPP'); else Deno.env.set('NUTRITIONIST_WHATSAPP', originalWhatsApp)
+  }
+})
+
+Deno.test('requires the professional WhatsApp number to be configured as a secret', () => {
+  const originalWhatsApp = Deno.env.get('NUTRITIONIST_WHATSAPP')
+  Deno.env.delete('NUTRITIONIST_WHATSAPP')
+  try {
+    let message = ''
+    try { createWhatsAppConfirmationLink(input) } catch (error) { message = error instanceof Error ? error.message : String(error) }
+    if (message !== 'resend_whatsapp_config') throw new Error(`unexpected error: ${message}`)
+  } finally {
+    if (originalWhatsApp === undefined) Deno.env.delete('NUTRITIONIST_WHATSAPP'); else Deno.env.set('NUTRITIONIST_WHATSAPP', originalWhatsApp)
   }
 })

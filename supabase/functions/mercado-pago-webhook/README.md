@@ -11,9 +11,13 @@ Cadastre estes secrets em **Supabase Dashboard > Edge Functions > Secrets**:
 ```text
 RESEND_API_KEY=<api-key criada no Resend>
 RESEND_FROM_EMAIL=Nutri Broow <agendamento@nutribroow.com>
+CLINIC_NOTIFICATION_EMAIL=<e-mail profissional que receberá a notificação>
+NUTRITIONIST_WHATSAPP=55<DDD><NUMERO>
 ```
 
-Não coloque a API key em arquivos do projeto, GitHub ou no frontend.
+Após aprovação, o paciente e o profissional recebem e-mails distintos com nome, e-mail, telefone, nascimento, idade, unidade, modalidade, horário e identificador da reserva. O e-mail inclui um CTA de WhatsApp com o resumo do agendamento; o número e o endereço profissional ficam somente nos secrets da Edge Function.
+
+Não coloque secrets em arquivos do projeto, GitHub ou no frontend.
 
 Teste com credenciais de teste antes de produção:
 
