@@ -149,3 +149,35 @@ Deno.test('requires the professional WhatsApp number to be configured as a secre
     if (originalWhatsApp === undefined) Deno.env.delete('NUTRITIONIST_WHATSAPP'); else Deno.env.set('NUTRITIONIST_WHATSAPP', originalWhatsApp)
   }
 })
+
+Deno.test('rejects an operational email fallback to protect patient data', async () => {
+  const originalClinicEmail = Deno.env.get('CLINIC_NOTIFICATION_EMAIL')
+  const originalAlertEmail = Deno.env.get('EMAIL_ALERT_TO')
+  const originalKey = Deno.env.get('RESEND_API_KEY')
+  const originalFrom = Deno.env.get('RESEND_FROM_EMAIL')
+  Deno.env.delete('CLINIC_NOTIFICATION_EMAIL')
+  Deno.env.set('EMAIL_ALERT_TO', 'monitor@example.com')
+  Deno.env.set('RESEND_API_KEY', 're_test_key')
+  Deno.env.set('RESEND_FROM_EMAIL', 'Nutri Broow <agendamento@nutribroow.com>')
+  try {
+    let message = ''
+    try { await sendConfirmationEmail(input) } catch (error) { message = error instanceof Error ? error.message : String(error) }
+    if (message !== 'resend_clinic_recipient_config') throw new Error(`unexpected error: ${message}`)
+  } finally {
+    if (originalClinicEmail === undefined) Deno.env.delete('CLINIC_NOTIFICATION_EMAIL'); else Deno.env.set('CLINIC_NOTIFICATION_EMAIL', originalClinicEmail)
+    if (originalAlertEmail === undefined) Deno.env.delete('EMAIL_ALERT_TO'); else Deno.env.set('EMAIL_ALERT_TO', originalAlertEmail)
+    if (originalKey === undefined) Deno.env.delete('RESEND_API_KEY'); else Deno.env.set('RESEND_API_KEY', originalKey)
+    if (originalFrom === undefined) Deno.env.delete('RESEND_FROM_EMAIL'); else Deno.env.set('RESEND_FROM_EMAIL', originalFrom)
+  }
+})
+
+Deno.test('prefixes Brazil country code when the local DDD is 55', () => {
+  const originalWhatsApp = Deno.env.get('NUTRITIONIST_WHATSAPP')
+  Deno.env.set('NUTRITIONIST_WHATSAPP', '(55) 99999-9999')
+  try {
+    const link = createWhatsAppConfirmationLink(input)
+    if (!link.startsWith('https://wa.me/5555999999999?text=')) throw new Error('expected country code plus DDD 55')
+  } finally {
+    if (originalWhatsApp === undefined) Deno.env.delete('NUTRITIONIST_WHATSAPP'); else Deno.env.set('NUTRITIONIST_WHATSAPP', originalWhatsApp)
+  }
+})

@@ -20,8 +20,10 @@ export function createWhatsAppConfirmationLink(input: ConfirmationEmailInput) {
   const configuredNumber = Deno.env.get('NUTRITIONIST_WHATSAPP')
   if (!configuredNumber) throw new Error('resend_whatsapp_config')
   const digits = configuredNumber.replace(/\D/g, '')
-  if (!digits) throw new Error('resend_whatsapp_config')
-  const professionalNumber = digits.startsWith('55') ? digits : `55${digits}`
+  const professionalNumber = digits.length === 10 || digits.length === 11
+    ? `55${digits}`
+    : digits.length === 12 || digits.length === 13 ? digits : ''
+  if (!professionalNumber.startsWith('55')) throw new Error('resend_whatsapp_config')
   const birthDate = formatBirthDate(input.birthDate)
   const dateTime = formatDateTime(input.startsAt)
   const message = [
@@ -42,7 +44,7 @@ export function createWhatsAppConfirmationLink(input: ConfirmationEmailInput) {
 export async function sendConfirmationEmail(input: ConfirmationEmailInput) {
   const apiKey = Deno.env.get('RESEND_API_KEY')
   const from = Deno.env.get('RESEND_FROM_EMAIL')
-  const clinicEmail = Deno.env.get('CLINIC_NOTIFICATION_EMAIL') ?? Deno.env.get('EMAIL_ALERT_TO')
+  const clinicEmail = Deno.env.get('CLINIC_NOTIFICATION_EMAIL')
   if (!apiKey || !from) throw new Error('resend_config')
   if (!clinicEmail) throw new Error('resend_clinic_recipient_config')
 
