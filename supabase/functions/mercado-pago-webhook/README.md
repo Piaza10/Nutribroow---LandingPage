@@ -15,7 +15,7 @@ CLINIC_NOTIFICATION_EMAIL=<e-mail profissional que receberá a notificação>
 NUTRITIONIST_WHATSAPP=55<DDD><NUMERO>
 ```
 
-Após aprovação, o paciente e o profissional recebem e-mails distintos com nome, e-mail, telefone, nascimento, idade, unidade, modalidade, horário e identificador da reserva. O e-mail inclui um CTA de WhatsApp com o resumo do agendamento; o número e o endereço profissional ficam somente nos secrets da Edge Function.
+Após aprovação, o paciente e o profissional recebem e-mails distintos com nome, e-mail, telefone, nascimento, idade, plano de acompanhamento (30 ou 90 dias), unidade, modalidade, horário e identificador da reserva. O e-mail inclui um CTA de WhatsApp com o resumo do agendamento; o número e o endereço profissional ficam somente nos secrets da Edge Function.
 
 Não coloque secrets em arquivos do projeto, GitHub ou no frontend.
 

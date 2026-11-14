@@ -8,6 +8,7 @@ type ConfirmationPayload = {
   patient_phone: string | null
   patient_birth_date: string | null
   patient_age: number | null
+  plan_code: string | null
   mode: string
   unit_name: string
   starts_at: string
@@ -25,6 +26,7 @@ type EmailSender = (input: {
   phone: string | null
   birthDate: string | null
   age: number | null
+  planCode: string
   mode: string
   unitName: string
   startsAt: string
@@ -38,6 +40,7 @@ export async function processConfirmationEmail(db: Database, reservationId: stri
   if (!notification) return 'skipped'
 
   try {
+    if (!notification.plan_code) throw new Error('missing_reservation_payment')
     const sent = await send({
       reservationId: notification.reservation_id,
       email: notification.patient_email,
@@ -45,6 +48,7 @@ export async function processConfirmationEmail(db: Database, reservationId: stri
       phone: notification.patient_phone,
       birthDate: notification.patient_birth_date,
       age: notification.patient_age,
+      planCode: notification.plan_code,
       mode: notification.mode,
       unitName: notification.unit_name,
       startsAt: notification.starts_at,

@@ -5,6 +5,7 @@ type ConfirmationEmailInput = {
   phone: string | null
   birthDate: string | null
   age: number | null
+  planCode: string
   mode: string
   unitName: string
   startsAt: string
@@ -16,6 +17,12 @@ const formatDateTime = (value: string) => new Intl.DateTimeFormat('pt-BR', { dat
 const formatBirthDate = (value: string | null) => value ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`)) : 'Não informado'
 const display = (value: string | null) => value?.trim() || 'Não informado'
 
+export function formatFollowUpPlan(planCode: string) {
+  if (planCode === 'consulta_mensal') return 'Consulta Mensal (30 dias)'
+  if (planCode === 'consulta_trimensal') return 'Consulta Trimestral (90 dias)'
+  throw new Error('invalid_follow_up_plan')
+}
+
 export function createWhatsAppConfirmationLink(input: ConfirmationEmailInput) {
   const configuredNumber = Deno.env.get('NUTRITIONIST_WHATSAPP')
   if (!configuredNumber) throw new Error('resend_whatsapp_config')
@@ -26,6 +33,7 @@ export function createWhatsAppConfirmationLink(input: ConfirmationEmailInput) {
   if (!professionalNumber.startsWith('55')) throw new Error('resend_whatsapp_config')
   const birthDate = formatBirthDate(input.birthDate)
   const dateTime = formatDateTime(input.startsAt)
+  const followUpPlan = formatFollowUpPlan(input.planCode)
   const message = [
     'Olá! Quero confirmar minha consulta Nutri Broow.',
     `Paciente: ${input.patientName}`,
@@ -33,6 +41,7 @@ export function createWhatsAppConfirmationLink(input: ConfirmationEmailInput) {
     `Telefone: ${display(input.phone)}`,
     `Nascimento: ${birthDate}`,
     `Idade: ${input.age === null ? 'Não informada' : `${input.age} anos`}`,
+    `Plano de acompanhamento: ${followUpPlan}`,
     `Unidade: ${input.unitName}`,
     `Modalidade: ${input.mode}`,
     `Data e horário: ${dateTime}`,
@@ -53,13 +62,14 @@ export async function sendConfirmationEmail(input: ConfirmationEmailInput) {
   const phone = display(input.phone)
   const birthDate = formatBirthDate(input.birthDate)
   const age = input.age === null ? 'Não informada' : `${input.age} anos`
+  const followUpPlan = formatFollowUpPlan(input.planCode)
   const mode = escapeHtml(input.mode)
   const unitName = escapeHtml(input.unitName)
   const dateTime = formatDateTime(input.startsAt)
   const whatsappUrl = createWhatsAppConfirmationLink(input)
   const subject = 'Consulta confirmada — Nutri Broow'
-  const bookingText = `Paciente: ${input.patientName}\nE-mail: ${input.email}\nTelefone: ${phone}\nNascimento: ${birthDate}\nIdade: ${age}\nData e horário: ${dateTime}\nModalidade: ${input.mode}\nUnidade: ${input.unitName}\nDuração: 45 minutos\nReserva: ${input.reservationId}`
-  const bookingHtml = `<strong>Paciente:</strong> ${patientName}<br><strong>E-mail:</strong> ${patientEmail}<br><strong>Telefone:</strong> ${escapeHtml(phone)}<br><strong>Nascimento:</strong> ${escapeHtml(birthDate)}<br><strong>Idade:</strong> ${escapeHtml(age)}<br><strong>Data e horário:</strong> ${escapeHtml(dateTime)}<br><strong>Modalidade:</strong> ${mode}<br><strong>Unidade:</strong> ${unitName}<br><strong>Duração:</strong> 45 minutos<br><strong>Reserva:</strong> ${escapeHtml(input.reservationId)}`
+  const bookingText = `Paciente: ${input.patientName}\nE-mail: ${input.email}\nTelefone: ${phone}\nNascimento: ${birthDate}\nIdade: ${age}\nPlano de acompanhamento: ${followUpPlan}\nData e horário: ${dateTime}\nModalidade: ${input.mode}\nUnidade: ${input.unitName}\nDuração: 45 minutos\nReserva: ${input.reservationId}`
+  const bookingHtml = `<strong>Paciente:</strong> ${patientName}<br><strong>E-mail:</strong> ${patientEmail}<br><strong>Telefone:</strong> ${escapeHtml(phone)}<br><strong>Nascimento:</strong> ${escapeHtml(birthDate)}<br><strong>Idade:</strong> ${escapeHtml(age)}<br><strong>Plano de acompanhamento:</strong> ${escapeHtml(followUpPlan)}<br><strong>Data e horário:</strong> ${escapeHtml(dateTime)}<br><strong>Modalidade:</strong> ${mode}<br><strong>Unidade:</strong> ${unitName}<br><strong>Duração:</strong> 45 minutos<br><strong>Reserva:</strong> ${escapeHtml(input.reservationId)}`
   const ctaText = `Clique no link abaixo para confirmar a consulta:\n${whatsappUrl}`
   const ctaHtml = `Clique no link abaixo para confirmar a consulta:<br><a href="${escapeHtml(whatsappUrl)}">Confirmar consulta pelo WhatsApp</a>`
   const patientText = `Olá, ${input.patientName}.\n\nSua consulta Nutri Broow foi confirmada.\n\n${bookingText}\n\n${ctaText}\n\nAté breve!`

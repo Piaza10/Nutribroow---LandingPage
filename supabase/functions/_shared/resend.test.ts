@@ -1,4 +1,4 @@
-import { createWhatsAppConfirmationLink, sendConfirmationEmail } from './resend.ts'
+import { createWhatsAppConfirmationLink, formatFollowUpPlan, sendConfirmationEmail } from './resend.ts'
 
 const input = {
   reservationId: 'reservation-1',
@@ -7,6 +7,7 @@ const input = {
   phone: '(21) 98888-7777',
   birthDate: '1994-05-15',
   age: 32,
+  planCode: 'consulta_mensal',
   mode: 'online',
   unitName: 'Consultório próprio',
   startsAt: '2026-10-01T15:00:00.000Z',
@@ -44,6 +45,7 @@ Deno.test('sends patient and clinic confirmations with appointment unit', async 
     if (!patientPayload.text.includes('Telefone: (21) 98888-7777')) throw new Error('expected patient phone for patient')
     if (!patientPayload.text.includes('Nascimento: 15/05/1994')) throw new Error('expected birth date for patient')
     if (!patientPayload.text.includes('Idade: 32 anos')) throw new Error('expected age for patient')
+    if (!patientPayload.text.includes('Plano de acompanhamento: Consulta Mensal (30 dias)')) throw new Error('expected follow-up plan for patient')
     if (!patientPayload.html.includes('Clique no link abaixo para confirmar a consulta')) throw new Error('expected WhatsApp CTA for patient')
     if (!patientPayload.html.includes('https://wa.me/5521980966678?text=')) throw new Error('expected normalized WhatsApp link')
     if (clinicPayload.to[0] !== 'clinica@example.com') throw new Error('expected clinic recipient')
@@ -51,6 +53,7 @@ Deno.test('sends patient and clinic confirmations with appointment unit', async 
     if (!clinicPayload.text.includes('Telefone: (21) 98888-7777')) throw new Error('expected patient phone for clinic')
     if (!clinicPayload.text.includes('Nascimento: 15/05/1994')) throw new Error('expected birth date for clinic')
     if (!clinicPayload.text.includes('Idade: 32 anos')) throw new Error('expected age for clinic')
+    if (!clinicPayload.text.includes('Plano de acompanhamento: Consulta Mensal (30 dias)')) throw new Error('expected follow-up plan for clinic')
     if (!clinicPayload.html?.includes('Clique no link abaixo para confirmar a consulta')) throw new Error('expected WhatsApp CTA for clinic')
     if (!clinicPayload.text.includes('quinta-feira, 1 de outubro de 2026 às 12:00')) throw new Error('expected Sao Paulo date and time')
   } finally {
@@ -133,9 +136,17 @@ Deno.test('builds a URL-encoded WhatsApp confirmation link with normalized Brazi
     if (!text?.includes('Paciente: Ana <Silva>')) throw new Error('expected patient name in WhatsApp message')
     if (!text.includes('Telefone: (21) 98888-7777')) throw new Error('expected phone in WhatsApp message')
     if (!text.includes('Nascimento: 15/05/1994')) throw new Error('expected birth date in WhatsApp message')
+    if (!text.includes('Plano de acompanhamento: Consulta Mensal (30 dias)')) throw new Error('expected follow-up plan in WhatsApp message')
   } finally {
     if (originalWhatsApp === undefined) Deno.env.delete('NUTRITIONIST_WHATSAPP'); else Deno.env.set('NUTRITIONIST_WHATSAPP', originalWhatsApp)
   }
+})
+
+Deno.test('formats the trimestral follow-up plan as 90 days and rejects unknown plans', () => {
+  if (formatFollowUpPlan('consulta_trimensal') !== 'Consulta Trimestral (90 dias)') throw new Error('expected trimestral plan label')
+  let message = ''
+  try { formatFollowUpPlan('plano_invalido') } catch (error) { message = error instanceof Error ? error.message : String(error) }
+  if (message !== 'invalid_follow_up_plan') throw new Error(`unexpected error: ${message}`)
 })
 
 Deno.test('requires the professional WhatsApp number to be configured as a secret', () => {
