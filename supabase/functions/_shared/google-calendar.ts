@@ -1,4 +1,6 @@
-type Input = {
+import { referralLines, type ReferralFields } from './referral.ts'
+
+type Input = ReferralFields & {
   reservationId: string
   patientName: string
   mode: string
@@ -9,11 +11,12 @@ type Input = {
 
 const enc = new TextEncoder()
 const b64 = (value: Uint8Array | string) => btoa(typeof value === 'string' ? value : String.fromCharCode(...value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]!)
 
 export const calendarEventBody = (input: Input) => ({
   id: `nb${input.reservationId.replaceAll('-', '')}`,
   summary: `Consulta Nutri Broow — ${input.mode}`,
-  description: `Origem: ${input.partnerName ?? 'Direta'}`,
+  description: [`Origem: ${input.partnerName ?? 'Direta'}`, ...referralLines(input)].map(escapeHtml).join('\n'),
   visibility: 'private',
   start: { dateTime: input.startsAt, timeZone: 'America/Sao_Paulo' },
   end: { dateTime: input.endsAt, timeZone: 'America/Sao_Paulo' },

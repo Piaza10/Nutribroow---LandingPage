@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { vi } from 'vitest'
 import App from './App'
 
+const { reserveBooking } = vi.hoisted(() => ({ reserveBooking: vi.fn(async (input) => ({ ...input, id: 'referral-reservation', expiresAt: '2026-09-25T13:15:00.000Z', status: 'temporary' })) }))
+
 vi.mock('./booking/create-gateway', () => ({
   createBookingGateway: () => ({
     getPartner: vi.fn().mockResolvedValue(null),
@@ -15,7 +17,7 @@ vi.mock('./booking/create-gateway', () => ({
       { id: 'online-saturday-11', mode: 'online', startsAt: '2026-10-10T14:00:00.000Z', endsAt: '2026-10-10T14:45:00.000Z' },
       { id: 'online-saturday-12', mode: 'online', startsAt: '2026-10-10T15:00:00.000Z', endsAt: '2026-10-10T15:45:00.000Z' },
     ]),
-    reserve: vi.fn(),
+    reserve: reserveBooking,
     createCheckout: vi.fn(),
   }),
 }))
@@ -26,6 +28,37 @@ test('renders the Nutri Broow brand for prospective patients', async () => {
   expect(screen.getByRole('link', { name: /nutri broow/i })).toBeInTheDocument()
   expect(screen.getByRole('img', { name: 'Pessoa surfando uma onda' })).toBeInTheDocument()
   expect(screen.queryByText('Nutrição que acompanha')).not.toBeInTheDocument()
+})
+
+test.each([true, false])('books with optional referral information: %s', async (withReferral) => {
+  reserveBooking.mockClear()
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click((await screen.findAllByRole('button', { name: /escolher este plano/i }))[0])
+  await user.click(await screen.findByRole('button', { name: /sexta-feira.*10:00/i }))
+  await user.click(screen.getByRole('button', { name: /continuar/i }))
+  const referrer = screen.getByLabelText('Indicado por:')
+  const academy = screen.getByLabelText('Academia:')
+  expect(referrer).not.toBeRequired()
+  expect(academy).not.toBeRequired()
+  if (withReferral) {
+    await user.type(referrer, '  João Professor  ')
+    await user.type(academy, '  YouFit Santíssimo  ')
+  }
+  await user.type(screen.getByLabelText('Nome completo'), 'Ana Silva')
+  await user.type(screen.getByLabelText('E-mail'), 'ana@example.com')
+  await user.type(screen.getByLabelText('Telefone'), '21988887777')
+  await user.type(screen.getByLabelText('Data de nascimento'), '1998-05-12')
+  await user.type(screen.getByLabelText('Idade'), '28')
+  for (const checkbox of screen.getAllByRole('checkbox')) await user.click(checkbox)
+  await user.click(screen.getByRole('button', { name: /criar reserva/i }))
+  expect(await screen.findByRole('heading', { name: 'Finalize seu pagamento' })).toBeInTheDocument()
+  expect(reserveBooking).toHaveBeenCalledWith(expect.objectContaining({
+    referrerName: withReferral ? 'João Professor' : '',
+    referrerAcademy: withReferral ? 'YouFit Santíssimo' : '',
+  }))
+  expect(screen.getByText(`Indicado por: ${withReferral ? 'João Professor' : 'Não informado'}`)).toBeInTheDocument()
+  expect(screen.getByText(`Academia: ${withReferral ? 'YouFit Santíssimo' : 'Não informado'}`)).toBeInTheDocument()
 })
 
 test('uses the approved challenge-section copy and card typography', async () => {
@@ -124,7 +157,7 @@ test('offers in-person appointments without requiring a partner QR code', async 
   await user.click((await screen.findAllByRole('button', { name: /escolher este plano/i }))[0])
 
   expect(screen.getByRole('button', { name: 'Presencial' })).toBeEnabled()
-  expect(screen.getByText(/atendimento presencial no consultório próprio/i)).toBeInTheDocument()
+  expect(screen.queryByText(/atendimento presencial no consultório próprio/i)).not.toBeInTheDocument()
 })
 
 test('uses icon-only social links and omits promotional footer copy', async () => {

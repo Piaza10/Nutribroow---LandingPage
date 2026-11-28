@@ -10,6 +10,8 @@ type ConfirmationPayload = {
   patient_age: number | null
   plan_code: string | null
   mode: string
+  referrer_name?: string | null
+  referrer_academy?: string | null
   unit_name: string
   starts_at: string
   ends_at: string
@@ -28,6 +30,8 @@ type EmailSender = (input: {
   age: number | null
   planCode: string
   mode: string
+  referrerName?: string | null
+  referrerAcademy?: string | null
   unitName: string
   startsAt: string
   endsAt: string
@@ -51,6 +55,8 @@ export async function processConfirmationEmail(db: Database, reservationId: stri
       planCode: notification.plan_code,
       mode: notification.mode,
       unitName: notification.unit_name,
+      referrerName: notification.referrer_name ?? null,
+      referrerAcademy: notification.referrer_academy ?? null,
       startsAt: notification.starts_at,
       endsAt: notification.ends_at,
     })

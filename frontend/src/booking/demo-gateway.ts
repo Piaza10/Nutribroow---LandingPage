@@ -11,5 +11,5 @@ const held = new Set<string>()
 export class DemoBookingGateway {
   async getPartner(code: string | null) { return code?.toLowerCase() === academy.code ? academy : null }
   async getSlots(mode: BookingMode, academyCode?: string) { return slots.filter((slot) => slot.mode === mode && (mode === 'online' || slot.academyCode === academyCode) && !held.has(slot.id) && isBookableSlot(slot.startsAt)) }
-  async reserve(input: ReservationInput): Promise<Reservation> { if (held.has(input.slotId)) throw { code: 'slot_unavailable' }; held.add(input.slotId); return { id: crypto.randomUUID(), slotId: input.slotId, mode: input.mode, status: 'temporary', expiresAt: new Date(Date.now() + 900_000).toISOString() } }
+  async reserve(input: ReservationInput): Promise<Reservation> { if (held.has(input.slotId)) throw { code: 'slot_unavailable' }; held.add(input.slotId); return { id: crypto.randomUUID(), slotId: input.slotId, mode: input.mode, status: 'temporary', referrerName: input.referrerName?.trim() || null, referrerAcademy: input.referrerAcademy?.trim() || null, expiresAt: new Date(Date.now() + 900_000).toISOString() } }
 }

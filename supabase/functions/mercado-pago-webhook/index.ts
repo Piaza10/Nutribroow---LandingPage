@@ -33,7 +33,7 @@ Deno.serve(async (request) => {
       const event = events?.[0]
       if (event) {
         try {
-          const id = await createCalendarEvent({ reservationId: event.reservation_id, patientName: event.patient_name, mode: event.mode, partnerName: event.partner_name, startsAt: event.starts_at, endsAt: event.ends_at })
+          const id = await createCalendarEvent({ reservationId: event.reservation_id, patientName: event.patient_name, mode: event.mode, partnerName: event.partner_name, referrerName: event.referrer_name, referrerAcademy: event.referrer_academy, startsAt: event.starts_at, endsAt: event.ends_at })
           await db.from('reservations').update({ calendar_event_id: id, calendar_synced_at: new Date().toISOString() }).eq('id', event.reservation_id)
         } catch (error) {
           console.error('google_calendar_sync_failed', error instanceof Error ? error.message : 'unknown_error')

@@ -1,4 +1,6 @@
-type ConfirmationEmailInput = {
+import { referralLines, type ReferralFields } from './referral.ts'
+
+type ConfirmationEmailInput = ReferralFields & {
   reservationId: string
   email: string
   patientName: string
@@ -45,6 +47,7 @@ export function createWhatsAppConfirmationLink(input: ConfirmationEmailInput) {
     `Unidade: ${input.unitName}`,
     `Modalidade: ${input.mode}`,
     `Data e horário: ${dateTime}`,
+    ...referralLines(input),
     `Reserva: ${input.reservationId}`,
   ].join('\n')
   return `https://wa.me/${professionalNumber}?text=${encodeURIComponent(message)}`
@@ -68,8 +71,8 @@ export async function sendConfirmationEmail(input: ConfirmationEmailInput) {
   const dateTime = formatDateTime(input.startsAt)
   const whatsappUrl = createWhatsAppConfirmationLink(input)
   const subject = 'Consulta confirmada — Nutri Broow'
-  const bookingText = `Paciente: ${input.patientName}\nE-mail: ${input.email}\nTelefone: ${phone}\nNascimento: ${birthDate}\nIdade: ${age}\nPlano de acompanhamento: ${followUpPlan}\nData e horário: ${dateTime}\nModalidade: ${input.mode}\nUnidade: ${input.unitName}\nDuração: 45 minutos\nReserva: ${input.reservationId}`
-  const bookingHtml = `<strong>Paciente:</strong> ${patientName}<br><strong>E-mail:</strong> ${patientEmail}<br><strong>Telefone:</strong> ${escapeHtml(phone)}<br><strong>Nascimento:</strong> ${escapeHtml(birthDate)}<br><strong>Idade:</strong> ${escapeHtml(age)}<br><strong>Plano de acompanhamento:</strong> ${escapeHtml(followUpPlan)}<br><strong>Data e horário:</strong> ${escapeHtml(dateTime)}<br><strong>Modalidade:</strong> ${mode}<br><strong>Unidade:</strong> ${unitName}<br><strong>Duração:</strong> 45 minutos<br><strong>Reserva:</strong> ${escapeHtml(input.reservationId)}`
+  const bookingText = `Paciente: ${input.patientName}\nE-mail: ${input.email}\nTelefone: ${phone}\nNascimento: ${birthDate}\nIdade: ${age}\nPlano de acompanhamento: ${followUpPlan}\nData e horário: ${dateTime}\nModalidade: ${input.mode}\nUnidade: ${input.unitName}\n${referralLines(input).join('\n')}\nDuração: 45 minutos\nReserva: ${input.reservationId}`
+  const bookingHtml = `<strong>Paciente:</strong> ${patientName}<br><strong>E-mail:</strong> ${patientEmail}<br><strong>Telefone:</strong> ${escapeHtml(phone)}<br><strong>Nascimento:</strong> ${escapeHtml(birthDate)}<br><strong>Idade:</strong> ${escapeHtml(age)}<br><strong>Plano de acompanhamento:</strong> ${escapeHtml(followUpPlan)}<br><strong>Data e horário:</strong> ${escapeHtml(dateTime)}<br><strong>Modalidade:</strong> ${mode}<br><strong>Unidade:</strong> ${unitName}<br>${referralLines(input).map(escapeHtml).join('<br>')}<br><strong>Duração:</strong> 45 minutos<br><strong>Reserva:</strong> ${escapeHtml(input.reservationId)}`
   const ctaText = `Clique no link abaixo para confirmar a consulta:\n${whatsappUrl}`
   const ctaHtml = `Clique no link abaixo para confirmar a consulta:<br><a href="${escapeHtml(whatsappUrl)}">Confirmar consulta pelo WhatsApp</a>`
   const patientText = `Olá, ${input.patientName}.\n\nSua consulta Nutri Broow foi confirmada.\n\n${bookingText}\n\n${ctaText}\n\nAté breve!`
