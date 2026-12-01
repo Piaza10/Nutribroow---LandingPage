@@ -4,10 +4,12 @@ import { vi } from 'vitest'
 import App from './App'
 
 const { reserveBooking } = vi.hoisted(() => ({ reserveBooking: vi.fn(async (input) => ({ ...input, id: 'referral-reservation', expiresAt: '2026-09-25T13:15:00.000Z', status: 'temporary' })) }))
+const { partnerLookup } = vi.hoisted(() => ({ partnerLookup: vi.fn().mockResolvedValue(null) }))
+afterEach(() => { partnerLookup.mockResolvedValue(null); window.history.replaceState({}, '', '/') })
 
 vi.mock('./booking/create-gateway', () => ({
   createBookingGateway: () => ({
-    getPartner: vi.fn().mockResolvedValue(null),
+    getPartner: partnerLookup,
     getSlots: vi.fn().mockResolvedValue([
       { id: 'online-1', mode: 'online', startsAt: '2026-09-25T13:00:00.000Z', endsAt: '2026-09-25T13:45:00.000Z' },
       { id: 'online-2', mode: 'online', startsAt: '2026-09-25T14:00:00.000Z', endsAt: '2026-09-25T14:45:00.000Z' },
@@ -28,6 +30,51 @@ test('renders the Nutri Broow brand for prospective patients', async () => {
   expect(screen.getByRole('link', { name: /nutri broow/i })).toBeInTheDocument()
   expect(screen.getByRole('img', { name: 'Pessoa surfando uma onda' })).toBeInTheDocument()
   expect(screen.queryByText('Nutrição que acompanha')).not.toBeInTheDocument()
+})
+
+test('identifies the academy consulting room and its address in the QR heading', async () => {
+  window.history.replaceState({}, '', '/?unidade=youfit-santissimo')
+  partnerLookup.mockResolvedValue({ code: 'youfit-santissimo', name: 'Academia YouFit Santíssimo', address: 'Estr. dos Sete Riachos, 50', active: true, inPersonEnabled: true })
+  render(<App />)
+  expect(await screen.findByRole('heading', { name: 'Agende um horário para ser atendido na Academia YouFit Santíssimo' })).toBeInTheDocument()
+  expect(screen.getByText(/defina como quer ser atendido \(presencial ou on-line\)/)).toBeInTheDocument()
+  expect(screen.getByText('Estr. dos Sete Riachos, 50')).toBeInTheDocument()
+  expect(screen.queryByText(/desconto aplicado/)).not.toBeInTheDocument()
+})
+
+test.each(['parceiro-03', 'parceiro-04'])('offers only Zoom for a store without a physical location: %s', async (code) => {
+  window.history.replaceState({}, '', `/?unidade=${code}`)
+  partnerLookup.mockResolvedValue({ code, name: 'Loja de produtos naturais', address: '', active: true, inPersonEnabled: false })
+  const user = userEvent.setup()
+  render(<App />)
+  expect(await screen.findByRole('heading', { name: 'Agende um horário para ser atendido on-line' })).toBeInTheDocument()
+  await user.click((await screen.findAllByRole('button', { name: /escolher este plano/i }))[0])
+  expect(screen.queryByRole('button', { name: 'Presencial' })).not.toBeInTheDocument()
+  expect(screen.getByLabelText('Detalhes do atendimento')).toHaveTextContent('Plataforma: Zoom')
+  expect(screen.queryByText(/Endereço:/)).not.toBeInTheDocument()
+})
+
+test('shows Zoom for online and the actual physical location after changing modality', async () => {
+  partnerLookup.mockResolvedValue({ code: 'youfit-santissimo', name: 'Academia YouFit Santíssimo', address: 'Estr. dos Sete Riachos, 50', active: true, inPersonEnabled: true })
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click((await screen.findAllByRole('button', { name: /escolher este plano/i }))[0])
+  expect(screen.getByLabelText('Detalhes do atendimento')).toHaveTextContent('Plataforma: Zoom')
+  await user.click(screen.getByRole('button', { name: 'Presencial' }))
+  const details = screen.getByLabelText('Detalhes do atendimento')
+  expect(details).toHaveTextContent('Consultório na Academia YouFit Santíssimo')
+  expect(details).toHaveTextContent('Endereço: Estr. dos Sete Riachos, 50')
+  expect(details).not.toHaveTextContent('Zoom')
+})
+
+test('re-enables physical booking when a store later receives a location', async () => {
+  window.history.replaceState({}, '', '/?unidade=parceiro-03')
+  partnerLookup.mockResolvedValue({ code: 'parceiro-03', name: 'Academia destino', address: 'Rua do atendimento, 50', active: true, inPersonEnabled: true })
+  const user = userEvent.setup()
+  render(<App />)
+  expect(await screen.findByRole('heading', {name:'Agende um horário para ser atendido na Academia destino'})).toBeInTheDocument()
+  await user.click((await screen.findAllByRole('button', {name:/escolher este plano/i}))[0])
+  expect(screen.getByRole('button', {name:'Presencial'})).toBeEnabled()
 })
 
 test.each([true, false])('books with optional referral information: %s', async (withReferral) => {
@@ -110,7 +157,7 @@ test('presents the booking journey as detailed numbered steps', async () => {
   render(<App />)
 
   expect(await screen.findByText('Escolha o tipo de atendimento')).toBeInTheDocument()
-  expect(screen.getByText('Online ou presencial no consultório próprio; QR de parceiro mantém os benefícios da academia.')).toBeInTheDocument()
+  expect(screen.getByText('On-line na plataforma Zoom ou presencial no consultório da academia.')).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Do primeiro passo à confirmação.' })).toBeInTheDocument()
   expect(screen.queryByText(/pré-avaliação/i)).not.toBeInTheDocument()
   expect(screen.getAllByRole('listitem')).toHaveLength(6)
@@ -122,7 +169,7 @@ test('uses the shared visual hierarchy in the offer and booking sections', async
   expect(await screen.findByText('ACOMPANHAMENTO NUTRI BROOW')).toHaveClass('offer-eyebrow-large')
   expect(screen.getByRole('heading', { name: 'Três meses para construir constância.' })).toHaveClass('offer-heading')
   expect(screen.getByText('SEU MOMENTO')).toHaveClass('booking-eyebrow-large')
-  expect(screen.getByRole('heading', { name: 'Vamos encontrar um horário?' })).toHaveClass('booking-heading')
+  expect(screen.getByRole('heading', { name: 'Agende um horário para ser atendido no consultório' })).toHaveClass('booking-heading')
 })
 
 test('requires a plan before showing appointment slots', async () => {

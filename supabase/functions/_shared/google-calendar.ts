@@ -1,6 +1,7 @@
 import { referralLines, type ReferralFields } from './referral.ts'
+import { attendanceLines, type AttendanceFields } from './attendance.ts'
 
-type Input = ReferralFields & {
+type Input = ReferralFields & AttendanceFields & {
   reservationId: string
   patientName: string
   mode: string
@@ -16,7 +17,8 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => (
 export const calendarEventBody = (input: Input) => ({
   id: `nb${input.reservationId.replaceAll('-', '')}`,
   summary: `Consulta Nutri Broow — ${input.mode}`,
-  description: [`Origem: ${input.partnerName ?? 'Direta'}`, ...referralLines(input)].map(escapeHtml).join('\n'),
+  description: [`Origem: ${input.partnerName ?? 'Direta'}`, ...attendanceLines(input), ...referralLines(input)].map(escapeHtml).join('\n'),
+  location: input.mode === 'online' ? 'Plataforma Zoom' : [input.unitName || 'Consultório na academia', input.unitAddress || 'Endereço a confirmar'].join(' — '),
   visibility: 'private',
   start: { dateTime: input.startsAt, timeZone: 'America/Sao_Paulo' },
   end: { dateTime: input.endsAt, timeZone: 'America/Sao_Paulo' },

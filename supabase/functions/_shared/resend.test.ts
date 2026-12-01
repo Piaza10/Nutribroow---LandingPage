@@ -16,6 +16,31 @@ const input = {
   endsAt: '2026-10-01T15:45:00.000Z',
 }
 
+Deno.test('includes escaped physical address in both emails and their WhatsApp links', async () => {
+  const originalFetch = globalThis.fetch
+  const settings = { RESEND_API_KEY:'test', RESEND_FROM_EMAIL:'Nutri <test@example.com>', CLINIC_NOTIFICATION_EMAIL:'clinic@example.com', NUTRITIONIST_WHATSAPP:'5521980966678' }
+  const previous = Object.fromEntries(Object.keys(settings).map(key=>[key,Deno.env.get(key)]))
+  const payloads: Array<{html:string;text:string}> = []
+  for (const [key,value] of Object.entries(settings)) Deno.env.set(key,value)
+  globalThis.fetch = (async (_resource, init) => {
+    payloads.push(JSON.parse(String(init?.body)))
+    return new Response(JSON.stringify({id:`email-${payloads.length}`}),{status:201})
+  }) as typeof fetch
+  try {
+    await sendConfirmationEmail({...input,mode:'presencial',unitName:'Academia <Saúde>',unitAddress:'Rua A & B, 50'})
+    if (payloads.length!==2) throw new Error('expected both recipients')
+    for (const payload of payloads) {
+      if (!payload.text.includes('Local de atendimento: Consultório na Academia <Saúde>') || !payload.text.includes('Endereço: Rua A & B, 50')) throw new Error('missing physical text')
+      if (!payload.html.includes('Academia &lt;Saúde&gt;') || !payload.html.includes('Rua A &amp; B, 50')) throw new Error('missing escaped address')
+      const message=new URL(payload.text.match(/https:\/\/wa\.me\/\S+/)![0]).searchParams.get('text')!
+      if (!message.includes('Endereço: Rua A & B, 50') || message.includes('Plataforma: Zoom')) throw new Error('incorrect physical WhatsApp link')
+    }
+  } finally {
+    globalThis.fetch=originalFetch
+    for (const [key,value] of Object.entries(previous)) { if(value===undefined) Deno.env.delete(key); else Deno.env.set(key,value) }
+  }
+})
+
 Deno.test('sends patient and clinic confirmations with appointment unit', async () => {
   const originalFetch = globalThis.fetch
   const originalKey = Deno.env.get('RESEND_API_KEY')
@@ -43,7 +68,7 @@ Deno.test('sends patient and clinic confirmations with appointment unit', async 
     const clinicPayload = await captured[1].json() as { to: string[]; html: string; text: string }
     if (patientPayload.to[0] !== input.email) throw new Error('expected patient recipient')
     if (!patientPayload.html.includes('Ana &lt;Silva&gt;')) throw new Error('expected escaped patient name')
-    if (!patientPayload.text.includes('Unidade: Consultório próprio')) throw new Error('expected appointment unit for patient')
+    if (!patientPayload.text.includes('Plataforma: Zoom') || patientPayload.text.includes('Unidade: Consultório próprio')) throw new Error('expected Zoom for patient')
     if (!patientPayload.text.includes('Telefone: (21) 98888-7777')) throw new Error('expected patient phone for patient')
     if (!patientPayload.text.includes('Nascimento: 15/05/1994')) throw new Error('expected birth date for patient')
     if (!patientPayload.text.includes('Idade: 32 anos')) throw new Error('expected age for patient')
@@ -58,7 +83,7 @@ Deno.test('sends patient and clinic confirmations with appointment unit', async 
       const message = new URL(link!).searchParams.get('text')!
       if (!message.includes('Indicado por: João <Professor>') || !message.includes('Academia: Academia & Saúde')) throw new Error('missing referral in WhatsApp link')
     }
-    if (!clinicPayload.text.includes('Unidade: Consultório próprio')) throw new Error('expected appointment unit for clinic')
+    if (!clinicPayload.text.includes('Plataforma: Zoom') || clinicPayload.text.includes('Unidade: Consultório próprio')) throw new Error('expected Zoom for clinic')
     if (!clinicPayload.text.includes('Telefone: (21) 98888-7777')) throw new Error('expected patient phone for clinic')
     if (!clinicPayload.text.includes('Nascimento: 15/05/1994')) throw new Error('expected birth date for clinic')
     if (!clinicPayload.text.includes('Idade: 32 anos')) throw new Error('expected age for clinic')

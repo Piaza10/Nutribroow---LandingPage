@@ -23,13 +23,13 @@ Deno.serve(async (request) => {
   const db = createClient(url, key, { auth: { persistSession: false } })
   try {
     if (body.action === 'get-partner' && typeof body.code === 'string') {
-      const { data, error } = await db.from('partner_academies').select('code,name,address,active').eq('code', body.code.toLowerCase()).eq('active', true).maybeSingle()
+      const { data, error } = await db.from('partner_academies').select('code,name,address,active,in_person_enabled').eq('code', body.code.toLowerCase()).eq('active', true).maybeSingle()
       if (error) throw error
-      return json(data, 200, origin)
+      return json(data ? { code: data.code, name: data.name, address: data.address, active: data.active, inPersonEnabled: data.in_person_enabled } : null, 200, origin)
     }
     if (body.action === 'get-slots' && (body.mode === 'online' || body.mode === 'presencial')) {
       let academyId: string | null = null
-      if (body.mode === 'presencial' && typeof body.academyCode === 'string') { const partner = await db.from('partner_academies').select('id').eq('code', body.academyCode).eq('active', true).maybeSingle(); if (partner.error) throw partner.error; if (!partner.data) return fail('partner_not_found', 404, origin); academyId = partner.data.id }
+      if (body.mode === 'presencial' && typeof body.academyCode === 'string') { const partner = await db.from('partner_academies').select('id,in_person_enabled').eq('code', body.academyCode).eq('active', true).maybeSingle(); if (partner.error) throw partner.error; if (!partner.data) return fail('partner_not_found', 404, origin); if (!partner.data.in_person_enabled) return json([], 200, origin); academyId = partner.data.id }
       const { data, error } = await db.rpc('get_available_slots', { p_mode: body.mode, p_academy: academyId }); if (error) throw error
       return json((data ?? []).map((slot) => ({ id: slot.id, mode: slot.mode, startsAt: slot.starts_at, endsAt: slot.ends_at })), 200, origin)
     }
@@ -39,20 +39,21 @@ Deno.serve(async (request) => {
       let referrerName: string | null; let referrerAcademy: string | null
       try { referrerName = normalizeReferral(input.referrerName); referrerAcademy = normalizeReferral(input.referrerAcademy) } catch { return fail('invalid_request', 400, origin) }
       let academyId: string | null = null
-      if (input.academyCode) { const partner = await db.from('partner_academies').select('id').eq('code', input.academyCode).eq('active', true).maybeSingle(); if (partner.error) throw partner.error; if (!partner.data) return fail('partner_not_found', 404, origin); academyId = partner.data.id }
+      let location: { name: string; address: string } | null = null
+      if (input.academyCode) { const partner = await db.from('partner_academies').select('id,name,address,in_person_enabled').eq('code', input.academyCode).eq('active', true).maybeSingle(); if (partner.error) throw partner.error; if (!partner.data) return fail('partner_not_found', 404, origin); if (input.mode === 'presencial' && !partner.data.in_person_enabled) return fail('partner_required', 400, origin); academyId = partner.data.id; location = partner.data }
       const { data, error } = await db.rpc('create_temporary_reservation', { p_slot: input.slotId, p_name: input.name.trim(), p_email: input.email.trim().toLowerCase(), p_phone: input.phone.replace(/\D/g,''), p_birth_date: input.birthDate, p_age: input.age, p_academy: academyId, p_referrer_name: referrerName, p_referrer_academy: referrerAcademy })
       if (error) { if (error.message.includes('slot_unavailable')) return fail('slot_unavailable', 409, origin); throw error }
-      return json({ id: data.id, slotId: data.slot_id, mode: data.mode, status: data.status, expiresAt: data.expires_at, referrerName: data.referrer_name, referrerAcademy: data.referrer_academy }, 201, origin)
+      return json({ id: data.id, slotId: data.slot_id, mode: data.mode, status: data.status, expiresAt: data.expires_at, referrerName: data.referrer_name, referrerAcademy: data.referrer_academy, unitName: data.mode === 'online' ? 'Zoom' : location?.name ?? null, unitAddress: data.mode === 'presencial' ? location?.address ?? null : null }, 201, origin)
     }
     if (body.action === 'get-payment-confirmation' && uuid.test(String(body.reservationId))) {
-      const { data, error } = await db.from('reservations').select('status,mode,referrer_name,referrer_academy,patients(name,email,phone,birth_date,age),availability_slots(starts_at),reservation_payments(plan_code)').eq('id', body.reservationId).maybeSingle()
+      const { data, error } = await db.from('reservations').select('status,mode,referrer_name,referrer_academy,patients(name,email,phone,birth_date,age),availability_slots(starts_at,partner_academies(name,address)),reservation_payments(plan_code)').eq('id', body.reservationId).maybeSingle()
       if (error) throw error
       if (!data || data.status !== 'confirmed') return json({ status: 'pending' }, 202, origin)
       const patient = data.patients as unknown as { name: string; email: string; phone: string; birth_date: string | null; age: number | null } | null
-      const slot = data.availability_slots as unknown as { starts_at: string } | null
+      const slot = data.availability_slots as unknown as { starts_at: string; partner_academies: { name: string; address: string } | null } | null
       const payment = data.reservation_payments as unknown as { plan_code: string }[] | null
       if (!patient || !slot) throw new Error('confirmation_payload_missing')
-      const message = paymentConfirmationMessage({ patient, startsAt: slot.starts_at, mode: data.mode, planCode: payment?.[0]?.plan_code, referrerName: data.referrer_name, referrerAcademy: data.referrer_academy })
+      const message = paymentConfirmationMessage({ patient, startsAt: slot.starts_at, mode: data.mode, planCode: payment?.[0]?.plan_code, unitName: slot.partner_academies?.name, unitAddress: slot.partner_academies?.address, referrerName: data.referrer_name, referrerAcademy: data.referrer_academy })
       return json({ status: 'confirmed', whatsappUrl: `https://wa.me/${nutritionistWhatsApp()}?text=${encodeURIComponent(message)}` }, 200, origin)
     }
     return fail('invalid_request', 400, origin)

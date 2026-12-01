@@ -1,6 +1,7 @@
 import { referralLines, type ReferralFields } from '../_shared/referral.ts'
+import { attendanceLines, type AttendanceFields } from '../_shared/attendance.ts'
 
-type Input = ReferralFields & {
+type Input = ReferralFields & AttendanceFields & {
   patient: { name: string; email: string; phone: string; birth_date: string | null; age: number | null }
   startsAt: string
   mode: string
@@ -17,6 +18,7 @@ export function paymentConfirmationMessage(input: Input) {
     `E-mail: ${patient.email}.`, `Telefone: ${patient.phone}.`,
     patient.age ? `Idade: ${patient.age} anos.` : '',
     patient.birth_date ? `Data de nascimento: ${patient.birth_date.split('-').reverse().join('/')}.` : '',
+    ...attendanceLines(input),
     ...referralLines(input),
   ].filter(Boolean).join('\n')
 }
