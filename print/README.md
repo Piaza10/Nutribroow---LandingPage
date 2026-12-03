@@ -1,5 +1,12 @@
 # Identificação dos QR codes — 02/12/2026
 
+## Códigos anteriores
+
+- `parceiro-01`: Academia YouFit Santíssimo. É um alias de `youfit-santissimo`; ambos os links usam o mesmo cadastro, endereço e agenda presencial de sexta-feira.
+- `parceiro-02`: UrbanFit Guaratiba.
+
+## Lote Corpo Perfeito e Labudega
+
 | Código | Nome | Link permanente |
 | --- | --- | --- |
 | parceiro-03 | Labudega loja 1 | https://nutribroow.com/?unidade=parceiro-03 |
