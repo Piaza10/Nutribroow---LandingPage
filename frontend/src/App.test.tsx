@@ -48,6 +48,8 @@ test.each(['parceiro-03', 'parceiro-04'])('offers only Zoom for a store without 
   const user = userEvent.setup()
   render(<App />)
   expect(await screen.findByRole('heading', { name: 'Agende um horário para ser atendido on-line' })).toBeInTheDocument()
+  expect(screen.getByText('Loja de produtos naturais', {exact:true})).toBeInTheDocument()
+  expect(screen.getByText(/Atendimento presencial: consultório — endereço a definir/)).toBeInTheDocument()
   await user.click((await screen.findAllByRole('button', { name: /escolher este plano/i }))[0])
   expect(screen.queryByRole('button', { name: 'Presencial' })).not.toBeInTheDocument()
   expect(screen.getByLabelText('Detalhes do atendimento')).toHaveTextContent('Plataforma: Zoom')
