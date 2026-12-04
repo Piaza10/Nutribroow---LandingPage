@@ -69,6 +69,24 @@ test('shows Zoom for online and the actual physical location after changing moda
   expect(details).not.toHaveTextContent('Zoom')
 })
 
+test.each(['parceiro-03', 'parceiro-04'])('keeps the store identity while displaying its shared consulting room: %s', async (code) => {
+  const name = code === 'parceiro-03' ? 'Labudega loja 1' : 'Labudega loja 2'
+  const address = 'Rua Campo Grande, nº 1014, Sala 526 – Campo Grande, Rio de Janeiro - RJ, CEP 23080-000'
+  window.history.replaceState({}, '', `/?unidade=${code}`)
+  partnerLookup.mockResolvedValue({ code, name, address, active: true, inPersonEnabled: true, inPersonLocation: { name: 'Consultório Campo Grande', address } })
+  const user = userEvent.setup()
+  render(<App />)
+  expect(await screen.findByRole('heading', { name: `Agende sua consulta pela ${name}` })).toBeInTheDocument()
+  expect(screen.getByText(address)).toBeInTheDocument()
+  await user.click((await screen.findAllByRole('button', { name: /escolher este plano/i }))[0])
+  expect(screen.getByLabelText('Detalhes do atendimento')).toHaveTextContent('Plataforma: Zoom')
+  await user.click(screen.getByRole('button', { name: 'Presencial' }))
+  const details = screen.getByLabelText('Detalhes do atendimento')
+  expect(details).toHaveTextContent('Local de atendimento: Consultório Campo Grande')
+  expect(details).toHaveTextContent(`Endereço: ${address}`)
+  expect(details).not.toHaveTextContent(`Consultório na ${name}`)
+})
+
 test('re-enables physical booking when a store later receives a location', async () => {
   window.history.replaceState({}, '', '/?unidade=parceiro-03')
   partnerLookup.mockResolvedValue({ code: 'parceiro-03', name: 'Academia destino', address: 'Rua do atendimento, 50', active: true, inPersonEnabled: true })

@@ -1,6 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { normalizeReferral } from '../_shared/referral.ts'
 import { normalizePartnerCode } from '../_shared/partner-code.ts'
+import { partnerLocation } from '../_shared/partner-location.ts'
 import { paymentConfirmationMessage } from './payment-confirmation.ts'
 
 type PublicError = 'invalid_request' | 'partner_required' | 'partner_not_found' | 'slot_unavailable' | 'configuration_error' | 'service_unavailable'
@@ -24,9 +25,10 @@ Deno.serve(async (request) => {
   const db = createClient(url, key, { auth: { persistSession: false } })
   try {
     if (body.action === 'get-partner' && typeof body.code === 'string') {
-      const { data, error } = await db.from('partner_academies').select('code,name,address,active,in_person_enabled').eq('code', normalizePartnerCode(body.code)).eq('active', true).maybeSingle()
+      const { data, error } = await db.from('partner_academies').select('code,name,address,active,in_person_enabled,in_person_academy_id,in_person_location:in_person_academy_id(name,address,active,in_person_enabled)').eq('code', normalizePartnerCode(body.code)).eq('active', true).maybeSingle()
       if (error) throw error
-      return json(data ? { code: data.code, name: data.name, address: data.address, active: data.active, inPersonEnabled: data.in_person_enabled } : null, 200, origin)
+      const location = data ? partnerLocation(data) : null
+      return json(data ? { code: data.code, name: data.name, address: data.address, active: data.active, inPersonEnabled: Boolean(location), ...(data.in_person_academy_id && location ? { inPersonLocation: location } : {}) } : null, 200, origin)
     }
     if (body.action === 'get-slots' && (body.mode === 'online' || body.mode === 'presencial')) {
       let academyId: string | null = null
@@ -41,7 +43,14 @@ Deno.serve(async (request) => {
       try { referrerName = normalizeReferral(input.referrerName); referrerAcademy = normalizeReferral(input.referrerAcademy) } catch { return fail('invalid_request', 400, origin) }
       let academyId: string | null = null
       let location: { name: string; address: string } | null = null
-      if (input.academyCode) { const partner = await db.from('partner_academies').select('id,name,address,in_person_enabled').eq('code', normalizePartnerCode(String(input.academyCode))).eq('active', true).maybeSingle(); if (partner.error) throw partner.error; if (!partner.data) return fail('partner_not_found', 404, origin); if (input.mode === 'presencial' && !partner.data.in_person_enabled) return fail('partner_required', 400, origin); academyId = partner.data.id; location = partner.data }
+      if (input.academyCode) {
+        const partner = await db.from('partner_academies').select('id,name,address,in_person_enabled,in_person_academy_id,in_person_location:in_person_academy_id(name,address,active,in_person_enabled)').eq('code', normalizePartnerCode(String(input.academyCode))).eq('active', true).maybeSingle()
+        if (partner.error) throw partner.error
+        if (!partner.data) return fail('partner_not_found', 404, origin)
+        location = partnerLocation(partner.data)
+        if (input.mode === 'presencial' && !location) return fail('partner_required', 400, origin)
+        academyId = partner.data.id
+      }
       const { data, error } = await db.rpc('create_temporary_reservation', { p_slot: input.slotId, p_name: input.name.trim(), p_email: input.email.trim().toLowerCase(), p_phone: input.phone.replace(/\D/g,''), p_birth_date: input.birthDate, p_age: input.age, p_academy: academyId, p_referrer_name: referrerName, p_referrer_academy: referrerAcademy })
       if (error) { if (error.message.includes('slot_unavailable')) return fail('slot_unavailable', 409, origin); throw error }
       return json({ id: data.id, slotId: data.slot_id, mode: data.mode, status: data.status, expiresAt: data.expires_at, referrerName: data.referrer_name, referrerAcademy: data.referrer_academy, unitName: data.mode === 'online' ? 'Zoom' : location?.name ?? null, unitAddress: data.mode === 'presencial' ? location?.address ?? null : null }, 201, origin)

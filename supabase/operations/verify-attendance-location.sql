@@ -10,9 +10,9 @@ declare
   payload record;
 begin
   select * into strict academy from public.partner_academies where code='youfit-santissimo';
-  select * into strict store from public.partner_academies where code='parceiro-03';
+  select * into strict store from public.partner_academies where code='parceiro-05';
   if not academy.in_person_enabled or store.in_person_enabled or store.address <> '' then raise exception 'wrong_partner_configuration'; end if;
-  if (select count(*) from public.partner_academies where code in ('parceiro-03','parceiro-04') and not in_person_enabled and address='')<>2 then raise exception 'wrong_store_configuration'; end if;
+  if (select count(*) from public.partner_academies where code in ('parceiro-05','parceiro-06') and not in_person_enabled and address='')<>2 then raise exception 'wrong_store_configuration'; end if;
 
   select id into strict chosen_slot from public.get_available_slots('presencial',academy.id) limit 1;
   booking := public.create_temporary_reservation(p_slot=>chosen_slot,p_name=>'Location verification',p_email=>'location-verification@example.invalid',p_phone=>'21999999999',p_birth_date=>date '1998-05-12',p_age=>28::smallint,p_academy=>academy.id,p_referrer_name=>'João',p_referrer_academy=>'Academia que indicou');
@@ -43,4 +43,4 @@ begin
 end;
 $$;
 rollback;
-select 'PASS: academy location/address, store online origin, Zoom metadata, physical store blocking; fixtures rolled back' as verification;
+select 'PASS: academy location/address, pending-partner online origin, Zoom metadata, physical pending-partner blocking; fixtures rolled back' as verification;

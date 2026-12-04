@@ -1,5 +1,5 @@
 export type BookingMode = 'online' | 'presencial'
-export type PartnerAcademy = { code: string; name: string; address: string; active: boolean; inPersonEnabled?: boolean }
+export type PartnerAcademy = { code: string; name: string; address: string; active: boolean; inPersonEnabled?: boolean; inPersonLocation?: { name: string; address: string } }
 export type Slot = { id: string; mode: BookingMode; startsAt: string; endsAt: string; academyCode?: string }
 export type ReferralFields = { referrerName?: string | null; referrerAcademy?: string | null }
 export type Reservation = ReferralFields & { id: string; slotId: string; mode: BookingMode; expiresAt: string; status: 'temporary'; unitName?: string | null; unitAddress?: string | null }
