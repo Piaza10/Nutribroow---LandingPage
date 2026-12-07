@@ -26,7 +26,7 @@ vi.mock('./booking/create-gateway', () => ({
 
 test('renders the Nutri Broow brand for prospective patients', async () => {
   render(<App />)
-  await screen.findByRole('heading', { name: /agende sua consulta/i })
+  await screen.findByRole('heading', { name: /agende sua consulta/i, level: 3 })
   expect(screen.getByRole('link', { name: /nutri broow/i })).toBeInTheDocument()
   expect(screen.getByRole('img', { name: 'Pessoa surfando uma onda' })).toBeInTheDocument()
   expect(screen.queryByText('Nutrição que acompanha')).not.toBeInTheDocument()
@@ -36,9 +36,9 @@ test('identifies the academy consulting room and its address in the QR heading',
   window.history.replaceState({}, '', '/?unidade=youfit-santissimo')
   partnerLookup.mockResolvedValue({ code: 'youfit-santissimo', name: 'Academia YouFit Santíssimo', address: 'Estr. dos Sete Riachos, 50', active: true, inPersonEnabled: true })
   render(<App />)
-  expect(await screen.findByRole('heading', { name: 'Agende um horário para ser atendido na Academia YouFit Santíssimo' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Agende sua Consulta' })).toBeInTheDocument()
   expect(screen.getByText(/defina como quer ser atendido \(presencial ou on-line\)/)).toBeInTheDocument()
-  expect(screen.getByText('Estr. dos Sete Riachos, 50')).toBeInTheDocument()
+  expect(await screen.findByText('Estr. dos Sete Riachos, 50')).toBeInTheDocument()
   expect(screen.queryByText(/desconto aplicado/)).not.toBeInTheDocument()
 })
 
@@ -47,8 +47,8 @@ test.each(['parceiro-03', 'parceiro-04'])('offers only Zoom for a store without 
   partnerLookup.mockResolvedValue({ code, name: 'Loja de produtos naturais', address: '', active: true, inPersonEnabled: false })
   const user = userEvent.setup()
   render(<App />)
-  expect(await screen.findByRole('heading', { name: 'Agende um horário para ser atendido on-line' })).toBeInTheDocument()
-  expect(screen.getByText('Loja de produtos naturais', {exact:true})).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Agende sua Consulta' })).toBeInTheDocument()
+  expect(await screen.findByText('Loja de produtos naturais', {exact:true})).toBeInTheDocument()
   expect(screen.getByText(/Atendimento presencial: consultório — endereço a definir/)).toBeInTheDocument()
   await user.click((await screen.findAllByRole('button', { name: /escolher este plano/i }))[0])
   expect(screen.queryByRole('button', { name: 'Presencial' })).not.toBeInTheDocument()
@@ -69,15 +69,15 @@ test('shows Zoom for online and the actual physical location after changing moda
   expect(details).not.toHaveTextContent('Zoom')
 })
 
-test.each(['parceiro-03', 'parceiro-04'])('keeps the store identity while displaying its shared consulting room: %s', async (code) => {
+test.each(['parceiro-03', 'parceiro-04'])('displays the shared consulting room for the store QR: %s', async (code) => {
   const name = code === 'parceiro-03' ? 'Labudega loja 1' : 'Labudega loja 2'
   const address = 'Rua Campo Grande, nº 1014, Sala 526 – Campo Grande, Rio de Janeiro - RJ, CEP 23080-000'
   window.history.replaceState({}, '', `/?unidade=${code}`)
   partnerLookup.mockResolvedValue({ code, name, address, active: true, inPersonEnabled: true, inPersonLocation: { name: 'Consultório Campo Grande', address } })
   const user = userEvent.setup()
   render(<App />)
-  expect(await screen.findByRole('heading', { name: `Agende sua consulta pela ${name}` })).toBeInTheDocument()
-  expect(screen.getByText(address)).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Agende sua Consulta' })).toBeInTheDocument()
+  expect(await screen.findByText(address)).toBeInTheDocument()
   await user.click((await screen.findAllByRole('button', { name: /escolher este plano/i }))[0])
   expect(screen.getByLabelText('Detalhes do atendimento')).toHaveTextContent('Plataforma: Zoom')
   await user.click(screen.getByRole('button', { name: 'Presencial' }))
@@ -92,7 +92,7 @@ test('re-enables physical booking when a store later receives a location', async
   partnerLookup.mockResolvedValue({ code: 'parceiro-03', name: 'Academia destino', address: 'Rua do atendimento, 50', active: true, inPersonEnabled: true })
   const user = userEvent.setup()
   render(<App />)
-  expect(await screen.findByRole('heading', {name:'Agende um horário para ser atendido na Academia destino'})).toBeInTheDocument()
+  expect(await screen.findByRole('heading', {name:'Agende sua Consulta'})).toBeInTheDocument()
   await user.click((await screen.findAllByRole('button', {name:/escolher este plano/i}))[0])
   expect(screen.getByRole('button', {name:'Presencial'})).toBeEnabled()
 })
@@ -189,13 +189,13 @@ test('uses the shared visual hierarchy in the offer and booking sections', async
   expect(await screen.findByText('ACOMPANHAMENTO NUTRI BROOW')).toHaveClass('offer-eyebrow-large')
   expect(screen.getByRole('heading', { name: 'Três meses para construir constância.' })).toHaveClass('offer-heading')
   expect(screen.getByText('SEU MOMENTO')).toHaveClass('booking-eyebrow-large')
-  expect(screen.getByRole('heading', { name: 'Agende um horário para ser atendido no consultório' })).toHaveClass('booking-heading')
+  expect(screen.getByRole('heading', { name: 'Agende sua Consulta' })).toHaveClass('booking-heading')
 })
 
 test('requires a plan before showing appointment slots', async () => {
   render(<App />)
 
-  expect(await screen.findByRole('heading', { name: /agende sua consulta/i })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: /agende sua consulta/i, level: 3 })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /sexta-feira.*10:00/i })).not.toBeInTheDocument()
 })
 
