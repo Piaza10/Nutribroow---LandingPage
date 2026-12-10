@@ -97,20 +97,18 @@ test('re-enables physical booking when a store later receives a location', async
   expect(screen.getByRole('button', {name:'Presencial'})).toBeEnabled()
 })
 
-test.each([true, false])('books with optional referral information: %s', async (withReferral) => {
+test.each([true, false])('books with optional referrer name: %s', async (withReferral) => {
   reserveBooking.mockClear()
   const user = userEvent.setup()
   render(<App />)
   await user.click((await screen.findAllByRole('button', { name: /escolher este plano/i }))[0])
   await user.click(await screen.findByRole('button', { name: /sexta-feira.*10:00/i }))
   await user.click(screen.getByRole('button', { name: /continuar/i }))
-  const referrer = screen.getByLabelText('Indicado por:')
-  const academy = screen.getByLabelText('Academia:')
+  const referrer = screen.getByLabelText('Encaminhado por:')
   expect(referrer).not.toBeRequired()
-  expect(academy).not.toBeRequired()
+  expect(screen.queryByLabelText('Academia:')).not.toBeInTheDocument()
   if (withReferral) {
     await user.type(referrer, '  João Professor  ')
-    await user.type(academy, '  YouFit Santíssimo  ')
   }
   await user.type(screen.getByLabelText('Nome completo'), 'Ana Silva')
   await user.type(screen.getByLabelText('E-mail'), 'ana@example.com')
@@ -122,10 +120,9 @@ test.each([true, false])('books with optional referral information: %s', async (
   expect(await screen.findByRole('heading', { name: 'Finalize seu pagamento' })).toBeInTheDocument()
   expect(reserveBooking).toHaveBeenCalledWith(expect.objectContaining({
     referrerName: withReferral ? 'João Professor' : '',
-    referrerAcademy: withReferral ? 'YouFit Santíssimo' : '',
   }))
-  expect(screen.getByText(`Indicado por: ${withReferral ? 'João Professor' : 'Não informado'}`)).toBeInTheDocument()
-  expect(screen.getByText(`Academia: ${withReferral ? 'YouFit Santíssimo' : 'Não informado'}`)).toBeInTheDocument()
+  expect(reserveBooking.mock.calls[0][0]).not.toHaveProperty('referrerAcademy')
+  expect(screen.getByText(`Encaminhado por: ${withReferral ? 'João Professor' : 'Não informado'}`)).toBeInTheDocument()
 })
 
 test('uses the approved challenge-section copy and card typography', async () => {

@@ -1,8 +1,8 @@
 import { calendarEventBody } from './google-calendar.ts'
 
 Deno.test('preserves literal referral characters in Calendar HTML descriptions', () => {
-  const event = calendarEventBody({ reservationId: 'r1', patientName: 'Ana', mode: 'online', partnerName: 'Gym & Saúde', startsAt: '2026-12-04T10:00:00Z', endsAt: '2026-12-04T10:45:00Z', referrerName: 'João <Professor>', referrerAcademy: '<a href="https://example.com">Gym</a>' })
-  if (event.description !== 'Origem: Gym &amp; Saúde\nPlataforma: Zoom\nIndicado por: João &lt;Professor&gt;\nAcademia: &lt;a href=&quot;https://example.com&quot;&gt;Gym&lt;/a&gt;') throw new Error('expected escaped Calendar description')
+  const event = calendarEventBody({ reservationId: 'r1', patientName: 'Ana', mode: 'online', originLabel: 'Origem da consulta: Gym & Saúde', startsAt: '2026-12-04T10:00:00Z', endsAt: '2026-12-04T10:45:00Z', referrerName: 'João <Professor>' })
+  if (event.description !== 'Origem da consulta: Gym &amp; Saúde\nPlataforma: Zoom\nEncaminhado por: João &lt;Professor&gt;') throw new Error('expected escaped Calendar description')
 })
 
 Deno.test('adds the partner origin to an online appointment event', () => {
@@ -10,15 +10,14 @@ Deno.test('adds the partner origin to an online appointment event', () => {
     reservationId: '3e1c0e56-4f3a-4d17-b75c-52c7d2de7a73',
     patientName: 'Ana Silva',
     mode: 'online',
-    partnerName: 'Team Caetano',
+    originLabel: 'Origem da consulta: Team Caetano',
     referrerName: 'João Professor',
-    referrerAcademy: 'YouFit Santíssimo',
     startsAt: '2026-10-01T15:00:00.000Z',
     endsAt: '2026-10-01T15:45:00.000Z',
   })
 
   if (event.summary !== 'Consulta Nutri Broow — online') throw new Error('expected online summary')
-  if (!event.description.includes('Origem: Team Caetano\n') || !event.description.includes('Indicado por: João Professor\nAcademia: YouFit Santíssimo') || !event.description.includes('Plataforma: Zoom')) throw new Error('expected origin, Zoom and referral')
+  if (!event.description.includes('Origem da consulta: Team Caetano\n') || !event.description.includes('Encaminhado por: João Professor') || event.description.includes('Academia:') || !event.description.includes('Plataforma: Zoom')) throw new Error('expected origin, Zoom and referrer')
 })
 
 Deno.test('marks direct appointments as direct origin', () => {
@@ -26,10 +25,10 @@ Deno.test('marks direct appointments as direct origin', () => {
     reservationId: '3e1c0e56-4f3a-4d17-b75c-52c7d2de7a73',
     patientName: 'Ana Silva',
     mode: 'online',
-    partnerName: null,
+    originLabel: 'Origem da consulta: Agendamento direto — link do nutricionista',
     startsAt: '2026-10-01T15:00:00.000Z',
     endsAt: '2026-10-01T15:45:00.000Z',
   })
 
-  if (event.description !== 'Origem: Direta\nPlataforma: Zoom\nIndicado por: Não informado\nAcademia: Não informado') throw new Error('expected direct origin without referral')
+  if (event.description !== 'Origem da consulta: Agendamento direto — link do nutricionista\nPlataforma: Zoom\nEncaminhado por: Não informado') throw new Error('expected direct origin without referrer')
 })

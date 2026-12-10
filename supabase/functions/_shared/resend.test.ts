@@ -10,8 +10,8 @@ const input = {
   planCode: 'consulta_mensal',
   mode: 'online',
   unitName: 'Consultório próprio',
+  originLabel: 'Origem da consulta: Labudega loja 1',
   referrerName: 'João <Professor>',
-  referrerAcademy: 'Academia & Saúde',
   startsAt: '2026-10-01T15:00:00.000Z',
   endsAt: '2026-10-01T15:45:00.000Z',
 }
@@ -77,12 +77,14 @@ Deno.test('sends patient and clinic confirmations with appointment unit', async 
     if (!patientPayload.html.includes('https://wa.me/5521980966678?text=')) throw new Error('expected normalized WhatsApp link')
     if (clinicPayload.to[0] !== 'clinica@example.com') throw new Error('expected clinic recipient')
     for (const payload of [patientPayload, clinicPayload]) {
-      if (!payload.text.includes('Indicado por: João <Professor>') || !payload.text.includes('Academia: Academia & Saúde')) throw new Error('missing referral text')
-      if (!payload.html.includes('João &lt;Professor&gt;') || !payload.html.includes('Academia &amp; Saúde')) throw new Error('missing escaped referral HTML')
+      if (!payload.text.includes('Encaminhado por: João <Professor>') || payload.text.includes('Academia:')) throw new Error('missing referrer text')
+      if (!payload.html.includes('João &lt;Professor&gt;') || payload.html.includes('Academia:')) throw new Error('missing escaped referrer HTML')
       const link = payload.text.match(/https:\/\/wa\.me\/\S+/)?.[0]
       const message = new URL(link!).searchParams.get('text')!
-      if (!message.includes('Indicado por: João <Professor>') || !message.includes('Academia: Academia & Saúde')) throw new Error('missing referral in WhatsApp link')
+      if (!message.includes('Origem da consulta: Labudega loja 1') || !message.includes('Encaminhado por: João <Professor>') || message.includes('Academia:')) throw new Error('missing origin/referrer in WhatsApp link')
     }
+    if (patientPayload.text.replace(/https:\/\/wa\.me\/\S+/, '').includes('Origem da consulta:')) throw new Error('patient email body must omit origin')
+    if (!clinicPayload.text.includes('Origem da consulta: Labudega loja 1') || !clinicPayload.html.includes('Origem da consulta: Labudega loja 1')) throw new Error('clinic email must display origin')
     if (!clinicPayload.text.includes('Plataforma: Zoom') || clinicPayload.text.includes('Unidade: Consultório próprio')) throw new Error('expected Zoom for clinic')
     if (!clinicPayload.text.includes('Telefone: (21) 98888-7777')) throw new Error('expected patient phone for clinic')
     if (!clinicPayload.text.includes('Nascimento: 15/05/1994')) throw new Error('expected birth date for clinic')

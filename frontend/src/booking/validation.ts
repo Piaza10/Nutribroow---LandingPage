@@ -8,7 +8,6 @@ export const identitySchema = z.object({
   birthDate: z.string().date('Informe uma data de nascimento válida.'),
   age: z.coerce.number().int('Informe uma idade inteira.').min(1, 'Informe sua idade.').max(120, 'Informe uma idade válida.'),
   referrerName: z.string().trim().max(120, 'Use até 120 caracteres.').nullable().optional(),
-  referrerAcademy: z.string().trim().max(120, 'Use até 120 caracteres.').nullable().optional(),
   consentBooking: z.literal(true, { error: 'É necessário consentir para criar a reserva.' }),
   consentSharing: z.literal(true, { error: 'É necessário consentir para compartilhar dados operacionais.' }),
 })

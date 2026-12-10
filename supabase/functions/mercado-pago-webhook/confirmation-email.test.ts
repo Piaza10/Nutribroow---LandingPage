@@ -11,8 +11,8 @@ const payload = {
   plan_code: 'consulta_mensal',
   mode: 'online',
   unit_name: 'Consultório próprio',
+  origin_label: 'Origem da consulta: Labudega loja 1',
   referrer_name: 'João Professor',
-  referrer_academy: 'YouFit Santíssimo',
   starts_at: '2026-10-01T15:00:00.000Z',
   ends_at: '2026-10-01T15:45:00.000Z',
 }
@@ -32,7 +32,7 @@ Deno.test('approved payment sends one email and marks its notification sent', as
 
   if (result !== 'sent') throw new Error('expected email sent result')
   if (sentInput?.unitName !== 'Consultório próprio') throw new Error('expected appointment unit in email payload')
-  if (sentInput?.referrerName !== 'João Professor' || sentInput?.referrerAcademy !== 'YouFit Santíssimo') throw new Error('expected referral in email payload')
+  if (sentInput?.referrerName !== 'João Professor' || sentInput?.originLabel !== 'Origem da consulta: Labudega loja 1' || 'referrerAcademy' in (sentInput ?? {})) throw new Error('expected independent origin and referrer in email payload')
   if (sentInput?.phone !== '(21) 98888-7777') throw new Error('expected patient phone in email payload')
   if (sentInput?.birthDate !== '1994-05-15') throw new Error('expected patient birth date in email payload')
   if (sentInput?.age !== 32) throw new Error('expected patient age in email payload')

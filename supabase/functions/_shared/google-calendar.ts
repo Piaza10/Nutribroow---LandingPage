@@ -5,7 +5,7 @@ type Input = ReferralFields & AttendanceFields & {
   reservationId: string
   patientName: string
   mode: string
-  partnerName: string | null
+  originLabel: string
   startsAt: string
   endsAt: string
 }
@@ -17,7 +17,7 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => (
 export const calendarEventBody = (input: Input) => ({
   id: `nb${input.reservationId.replaceAll('-', '')}`,
   summary: `Consulta Nutri Broow — ${input.mode}`,
-  description: [`Origem: ${input.partnerName ?? 'Direta'}`, ...attendanceLines(input), ...referralLines(input)].map(escapeHtml).join('\n'),
+  description: [input.originLabel, ...attendanceLines(input), ...referralLines(input)].map(escapeHtml).join('\n'),
   location: input.mode === 'online' ? 'Plataforma Zoom' : [input.unitName || 'Consultório na academia', input.unitAddress || 'Endereço a confirmar'].join(' — '),
   visibility: 'private',
   start: { dateTime: input.startsAt, timeZone: 'America/Sao_Paulo' },

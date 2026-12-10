@@ -5,6 +5,7 @@ type Input = ReferralFields & AttendanceFields & {
   patient: { name: string; email: string; phone: string; birth_date: string | null; age: number | null }
   startsAt: string
   mode: string
+  originLabel: string
   planCode?: string
 }
 
@@ -19,6 +20,7 @@ export function paymentConfirmationMessage(input: Input) {
     patient.age ? `Idade: ${patient.age} anos.` : '',
     patient.birth_date ? `Data de nascimento: ${patient.birth_date.split('-').reverse().join('/')}.` : '',
     ...attendanceLines(input),
+    input.originLabel,
     ...referralLines(input),
   ].filter(Boolean).join('\n')
 }

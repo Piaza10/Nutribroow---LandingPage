@@ -3,7 +3,9 @@
 ## Códigos anteriores
 
 - `parceiro-01`: Academia YouFit Santíssimo. É um alias de `youfit-santissimo`; ambos os links usam o mesmo cadastro, endereço e agenda presencial de sexta-feira.
-- `parceiro-02`: UrbanFit Guaratiba.
+- `parceiro-02`: UrbanFit Guaratiba. Seu presencial de segunda-feira usa os horários cadastrados da UrbanFit; links com outros códigos não oferecem presencial nesse dia.
+
+O manifesto [`partners.json`](partners.json) reúne os nomes e destinos permanentes dos nove códigos, incluindo os QR codes anteriores 01 e 02.
 
 ## Lote Corpo Perfeito e Labudega
 

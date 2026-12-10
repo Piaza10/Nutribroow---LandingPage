@@ -1,4 +1,4 @@
-export type ReferralFields = { referrerName?: string | null; referrerAcademy?: string | null }
+export type ReferralFields = { referrerName?: string | null }
 
 export function normalizeReferral(value: unknown): string | null {
   if (value === undefined || value === null) return null
@@ -7,6 +7,5 @@ export function normalizeReferral(value: unknown): string | null {
 }
 
 export const referralLines = (input: ReferralFields) => [
-  `Indicado por: ${input.referrerName?.trim() || 'Não informado'}`,
-  `Academia: ${input.referrerAcademy?.trim() || 'Não informado'}`,
+  `Encaminhado por: ${input.referrerName?.trim() || 'Não informado'}`,
 ]

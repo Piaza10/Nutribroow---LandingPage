@@ -3,13 +3,13 @@ import { identitySchema, normalizePhone } from './validation'
 import { isBookableSlot } from './time'
 
 describe('booking rules', () => {
-  test('preserves optional referral details and rejects oversized values', () => {
+  test('preserves an optional referrer name and ignores the removed academy field', () => {
     const booking = { name: 'Ana Silva', email: 'ana@example.com', phone: '21980966678', birthDate: '1998-05-12', age: 28, consentBooking: true, consentSharing: true }
-    expect(identitySchema.parse({ ...booking, referrerName: ' João ', referrerAcademy: ' YouFit ' })).toMatchObject({ referrerName: 'João', referrerAcademy: 'YouFit' })
+    const parsed = identitySchema.parse({ ...booking, referrerName: ' João ', referrerAcademy: ' YouFit ' })
+    expect(parsed).toMatchObject({ referrerName: 'João' })
+    expect(parsed).not.toHaveProperty('referrerAcademy')
     expect(identitySchema.safeParse({ ...booking, referrerName: 'João' }).success).toBe(true)
-    expect(identitySchema.safeParse({ ...booking, referrerAcademy: 'YouFit' }).success).toBe(true)
     expect(identitySchema.safeParse({ ...booking, referrerName: 'x'.repeat(121) }).success).toBe(false)
-    expect(identitySchema.safeParse({ ...booking, referrerAcademy: 'x'.repeat(121) }).success).toBe(false)
   })
   test('normalizes a Brazilian phone and validates required consents', () => {
     expect(normalizePhone('(21) 98096-6678')).toBe('21980966678')

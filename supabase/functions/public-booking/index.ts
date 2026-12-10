@@ -39,9 +39,10 @@ Deno.serve(async (request) => {
     if (body.action === 'reserve' && body.input && typeof body.input === 'object') {
       const input = body.input as Record<string, unknown>
       if (!['online','presencial'].includes(String(input.mode)) || typeof input.slotId !== 'string' || typeof input.name !== 'string' || typeof input.email !== 'string' || typeof input.phone !== 'string' || typeof input.birthDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(input.birthDate) || !Number.isInteger(input.age) || Number(input.age) < 1 || Number(input.age) > 120 || input.consentBooking !== true || input.consentSharing !== true) return fail('invalid_request', 400, origin)
-      let referrerName: string | null; let referrerAcademy: string | null
-      try { referrerName = normalizeReferral(input.referrerName); referrerAcademy = normalizeReferral(input.referrerAcademy) } catch { return fail('invalid_request', 400, origin) }
+      let referrerName: string | null
+      try { referrerName = normalizeReferral(input.referrerName) } catch { return fail('invalid_request', 400, origin) }
       let academyId: string | null = null
+      let originKind: 'partner' | 'direct' = 'direct'
       let location: { name: string; address: string } | null = null
       if (input.academyCode) {
         const partner = await db.from('partner_academies').select('id,name,address,in_person_enabled,in_person_academy_id,in_person_location:in_person_academy_id(name,address,active,in_person_enabled)').eq('code', normalizePartnerCode(String(input.academyCode))).eq('active', true).maybeSingle()
@@ -50,20 +51,22 @@ Deno.serve(async (request) => {
         location = partnerLocation(partner.data)
         if (input.mode === 'presencial' && !location) return fail('partner_required', 400, origin)
         academyId = partner.data.id
+        originKind = 'partner'
       }
-      const { data, error } = await db.rpc('create_temporary_reservation', { p_slot: input.slotId, p_name: input.name.trim(), p_email: input.email.trim().toLowerCase(), p_phone: input.phone.replace(/\D/g,''), p_birth_date: input.birthDate, p_age: input.age, p_academy: academyId, p_referrer_name: referrerName, p_referrer_academy: referrerAcademy })
+      const { data, error } = await db.rpc('create_temporary_reservation', { p_slot: input.slotId, p_name: input.name.trim(), p_email: input.email.trim().toLowerCase(), p_phone: input.phone.replace(/\D/g,''), p_birth_date: input.birthDate, p_age: input.age, p_academy: academyId, p_referrer_name: referrerName, p_origin_kind: originKind, p_origin_partner: originKind === 'partner' ? academyId : null })
       if (error) { if (error.message.includes('slot_unavailable')) return fail('slot_unavailable', 409, origin); throw error }
-      return json({ id: data.id, slotId: data.slot_id, mode: data.mode, status: data.status, expiresAt: data.expires_at, referrerName: data.referrer_name, referrerAcademy: data.referrer_academy, unitName: data.mode === 'online' ? 'Zoom' : location?.name ?? null, unitAddress: data.mode === 'presencial' ? location?.address ?? null : null }, 201, origin)
+      return json({ id: data.id, slotId: data.slot_id, mode: data.mode, status: data.status, expiresAt: data.expires_at, referrerName: data.referrer_name, unitName: data.mode === 'online' ? 'Zoom' : location?.name ?? null, unitAddress: data.mode === 'presencial' ? location?.address ?? null : null }, 201, origin)
     }
     if (body.action === 'get-payment-confirmation' && uuid.test(String(body.reservationId))) {
-      const { data, error } = await db.from('reservations').select('status,mode,referrer_name,referrer_academy,patients(name,email,phone,birth_date,age),availability_slots(starts_at,partner_academies(name,address)),reservation_payments(plan_code)').eq('id', body.reservationId).maybeSingle()
+      const { data, error } = await db.from('reservations').select('status,mode,referrer_name,origin_kind,origin_name,patients(name,email,phone,birth_date,age),availability_slots(starts_at,partner_academies(name,address)),reservation_payments(plan_code)').eq('id', body.reservationId).maybeSingle()
       if (error) throw error
       if (!data || data.status !== 'confirmed') return json({ status: 'pending' }, 202, origin)
       const patient = data.patients as unknown as { name: string; email: string; phone: string; birth_date: string | null; age: number | null } | null
       const slot = data.availability_slots as unknown as { starts_at: string; partner_academies: { name: string; address: string } | null } | null
       const payment = data.reservation_payments as unknown as { plan_code: string }[] | null
       if (!patient || !slot) throw new Error('confirmation_payload_missing')
-      const message = paymentConfirmationMessage({ patient, startsAt: slot.starts_at, mode: data.mode, planCode: payment?.[0]?.plan_code, unitName: slot.partner_academies?.name, unitAddress: slot.partner_academies?.address, referrerName: data.referrer_name, referrerAcademy: data.referrer_academy })
+      const originLabel = data.origin_kind === 'partner' ? `Origem da consulta: ${data.origin_name}` : data.origin_kind === 'direct' ? 'Origem da consulta: Agendamento direto — link do nutricionista' : 'Origem da consulta: Origem não identificada (reserva anterior sem origem registrada)'
+      const message = paymentConfirmationMessage({ patient, startsAt: slot.starts_at, mode: data.mode, planCode: payment?.[0]?.plan_code, unitName: slot.partner_academies?.name, unitAddress: slot.partner_academies?.address, referrerName: data.referrer_name, originLabel })
       return json({ status: 'confirmed', whatsappUrl: `https://wa.me/${nutritionistWhatsApp()}?text=${encodeURIComponent(message)}` }, 200, origin)
     }
     return fail('invalid_request', 400, origin)

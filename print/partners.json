@@ -1,9 +1,11 @@
 [
-  {"code":"parceiro-03","name":"Labudega loja 1"},
-  {"code":"parceiro-04","name":"Labudega loja 2"},
-  {"code":"parceiro-05","name":"Academia Corpo Perfeito Vista Alegre"},
-  {"code":"parceiro-06","name":"Academia Corpo Perfeito Vigário Geral"},
-  {"code":"parceiro-07","name":"Crossfit Corpo Perfeito"},
-  {"code":"parceiro-08","name":"Academia Corpo Perfeito Vaz Lobo"},
-  {"code":"parceiro-09","name":"MATEAM — Escola de Artes Marciais e Fitness"}
+  {"code":"parceiro-01","name":"Academia YouFit Santíssimo","url":"https://nutribroow.com/?unidade=parceiro-01"},
+  {"code":"parceiro-02","name":"UrbanFit Guaratiba","url":"https://nutribroow.com/?unidade=parceiro-02"},
+  {"code":"parceiro-03","name":"Labudega loja 1","url":"https://nutribroow.com/?unidade=parceiro-03"},
+  {"code":"parceiro-04","name":"Labudega loja 2","url":"https://nutribroow.com/?unidade=parceiro-04"},
+  {"code":"parceiro-05","name":"Academia Corpo Perfeito Vista Alegre","url":"https://nutribroow.com/?unidade=parceiro-05"},
+  {"code":"parceiro-06","name":"Academia Corpo Perfeito Vigário Geral","url":"https://nutribroow.com/?unidade=parceiro-06"},
+  {"code":"parceiro-07","name":"Crossfit Corpo Perfeito","url":"https://nutribroow.com/?unidade=parceiro-07"},
+  {"code":"parceiro-08","name":"Academia Corpo Perfeito Vaz Lobo","url":"https://nutribroow.com/?unidade=parceiro-08"},
+  {"code":"parceiro-09","name":"MATEAM — Escola de Artes Marciais e Fitness","url":"https://nutribroow.com/?unidade=parceiro-09"}
 ]
