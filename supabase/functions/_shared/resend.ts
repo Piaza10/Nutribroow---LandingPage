@@ -21,6 +21,7 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => (
 const formatDateTime = (value: string) => new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date(value))
 const formatBirthDate = (value: string | null) => value ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`)) : 'Não informado'
 const display = (value: string | null) => value?.trim() || 'Não informado'
+const emailOriginLabel = (value: string) => value.replace(/^Origem da consulta: Labudega loja ([12])$/i, 'Origem da consulta: $1')
 
 export function formatFollowUpPlan(planCode: string) {
   if (planCode === 'consulta_mensal') return 'Consulta Mensal (30 dias)'
@@ -72,12 +73,13 @@ export async function sendConfirmationEmail(input: ConfirmationEmailInput) {
   const followUpPlan = formatFollowUpPlan(input.planCode)
   const mode = escapeHtml(input.mode)
   const dateTime = formatDateTime(input.startsAt)
-  const whatsappUrl = createWhatsAppConfirmationLink(input)
+  const emailInput = { ...input, originLabel: emailOriginLabel(input.originLabel) }
+  const whatsappUrl = createWhatsAppConfirmationLink(emailInput)
   const subject = 'Consulta confirmada — Nutri Broow'
   const bookingText = `Paciente: ${input.patientName}\nE-mail: ${input.email}\nTelefone: ${phone}\nNascimento: ${birthDate}\nIdade: ${age}\nPlano de acompanhamento: ${followUpPlan}\nData e horário: ${dateTime}\nModalidade: ${input.mode}\n${attendanceLines(input).join('\n')}\n${referralLines(input).join('\n')}\nDuração: 45 minutos\nReserva: ${input.reservationId}`
   const bookingHtml = `<strong>Paciente:</strong> ${patientName}<br><strong>E-mail:</strong> ${patientEmail}<br><strong>Telefone:</strong> ${escapeHtml(phone)}<br><strong>Nascimento:</strong> ${escapeHtml(birthDate)}<br><strong>Idade:</strong> ${escapeHtml(age)}<br><strong>Plano de acompanhamento:</strong> ${escapeHtml(followUpPlan)}<br><strong>Data e horário:</strong> ${escapeHtml(dateTime)}<br><strong>Modalidade:</strong> ${mode}<br>${attendanceLines(input).map(escapeHtml).join('<br>')}<br>${referralLines(input).map(escapeHtml).join('<br>')}<br><strong>Duração:</strong> 45 minutos<br><strong>Reserva:</strong> ${escapeHtml(input.reservationId)}`
-  const clinicBookingText = `${bookingText}\n${input.originLabel}`
-  const clinicBookingHtml = `${bookingHtml}<br>${escapeHtml(input.originLabel)}`
+  const clinicBookingText = `${bookingText}\n${emailInput.originLabel}`
+  const clinicBookingHtml = `${bookingHtml}<br>${escapeHtml(emailInput.originLabel)}`
   const ctaText = `Clique no link abaixo para confirmar a consulta:\n${whatsappUrl}`
   const ctaHtml = `Clique no link abaixo para confirmar a consulta:<br><a href="${escapeHtml(whatsappUrl)}">Confirmar consulta pelo WhatsApp</a>`
   const patientText = `Olá, ${input.patientName}.\n\nSua consulta Nutri Broow foi confirmada.\n\n${bookingText}\n\n${ctaText}\n\nAté breve!`

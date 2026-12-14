@@ -11,17 +11,17 @@ O manifesto [`partners.json`](partners.json) reúne os nomes e destinos permanen
 
 | Código | Nome | Link permanente |
 | --- | --- | --- |
-| parceiro-03 | Labudega loja 1 | https://nutribroow.com/?unidade=parceiro-03 |
-| parceiro-04 | Labudega loja 2 | https://nutribroow.com/?unidade=parceiro-04 |
+| parceiro-03 | Labudega loja 1 (identificação 1) | https://nutribroow.com/?unidade=1 |
+| parceiro-04 | Labudega loja 2 (identificação 2) | https://nutribroow.com/?unidade=2 |
 | parceiro-05 | Academia Corpo Perfeito Vista Alegre | https://nutribroow.com/?unidade=parceiro-05 |
 | parceiro-06 | Academia Corpo Perfeito Vigário Geral | https://nutribroow.com/?unidade=parceiro-06 |
 | parceiro-07 | Crossfit Corpo Perfeito | https://nutribroow.com/?unidade=parceiro-07 |
 | parceiro-08 | Academia Corpo Perfeito Vaz Lobo | https://nutribroow.com/?unidade=parceiro-08 |
 | parceiro-09 | MATEAM — Escola de Artes Marciais e Fitness | https://nutribroow.com/?unidade=parceiro-09 |
 
-Os códigos 03 a 06 preservam os mesmos arquivos SVG e URLs. Os códigos 07 e 08 são novos.
+Os códigos internos 03 e 04 continuam associados às unidades 1 e 2; os links públicos dos QR codes usam `?unidade=1` e `?unidade=2`. Os códigos internos 05 e 06 mantêm seus SVGs e URLs. Os códigos 07 e 08 são novos.
 
-Atualização de 04/12/2026: Labudega loja 1 e Labudega loja 2 oferecem on-line pelo Zoom e presencial no **Consultório Campo Grande**, Rua Campo Grande, nº 1014, Sala 526 – Campo Grande, Rio de Janeiro - RJ, CEP 23080-000. Compartilham os mesmos slots da agenda do consultório; o nome da loja é preservado como origem da reserva. Os QR codes 03 e 04 continuam válidos.
+Atualização de 04/12/2026: as unidades 1 e 2 oferecem on-line pelo Zoom e presencial no **Consultório Campo Grande**, Rua Campo Grande, nº 1014, Sala 526 – Campo Grande, Rio de Janeiro - RJ, CEP 23080-000. Compartilham os mesmos slots da agenda do consultório. Os QR codes 03 e 04 mantêm seus códigos internos e aceitam os links públicos `?unidade=1` e `?unidade=2`.
 
 Os parceiros 05 a 08 permanecem com agendamento on-line enquanto seu local e agenda presencial não forem definidos. A grafia “Vaz Lobo” foi confirmada pelo usuário.
 
