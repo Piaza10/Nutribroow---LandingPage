@@ -9,6 +9,7 @@ const json = (body: unknown, status = 200, origin?: string) => new Response(JSON
 const fail = (error: PublicError, status: number, origin?: string) => json({ error }, status, origin)
 const allowed = () => (Deno.env.get('ALLOWED_ORIGINS') ?? '').split(',').map((value) => value.trim()).filter(Boolean)
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const privateLinkToken = /^[0-9a-f]{32}-[0-9]{1,2}$/
 const nutritionistWhatsApp = () => Deno.env.get('NUTRITIONIST_WHATSAPP') ?? '5521980966678'
 
 Deno.serve(async (request) => {
@@ -23,16 +24,31 @@ Deno.serve(async (request) => {
   let body: Record<string, unknown>
   try { body = await request.json() } catch { return fail('invalid_request', 400, origin) }
   const db = createClient(url, key, { auth: { persistSession: false } })
+  const resolvePartnerCode = async (value: string): Promise<string | null> => {
+    const normalized = value.trim().toLowerCase()
+    if (!privateLinkToken.test(normalized)) return normalizePartnerCode(normalized)
+    const link = await db.from('booking_link_tokens').select('partner_id').eq('token', normalized).maybeSingle()
+    if (link.error) throw link.error
+    if (!link.data) return null
+    const partner = await db.from('partner_academies').select('code').eq('id', link.data.partner_id).eq('active', true).maybeSingle()
+    if (partner.error) throw partner.error
+    return partner.data?.code ?? null
+  }
   try {
     if (body.action === 'get-partner' && typeof body.code === 'string') {
-      const { data, error } = await db.from('partner_academies').select('code,name,address,active,in_person_enabled,in_person_academy_id,in_person_location:in_person_academy_id(name,address,active,in_person_enabled)').eq('code', normalizePartnerCode(body.code)).eq('active', true).maybeSingle()
+      const resolvedCode = await resolvePartnerCode(body.code)
+      if (!resolvedCode) return json(null, 200, origin)
+      const { data, error } = await db.from('partner_academies').select('code,name,address,active,in_person_enabled,in_person_academy_id,in_person_location:in_person_academy_id(name,address,active,in_person_enabled)').eq('code', resolvedCode).eq('active', true).maybeSingle()
       if (error) throw error
       const location = data ? partnerLocation(data) : null
+      if (data && privateLinkToken.test(body.code.trim().toLowerCase())) {
+        return json({ code: body.code.trim().toLowerCase(), name: location?.name ?? 'Unidade de atendimento', address: location?.address ?? '', active: true, inPersonEnabled: Boolean(location), showFridaySchedule: data.code === 'youfit-santissimo', ...(location ? { inPersonLocation: location } : {}) }, 200, origin)
+      }
       return json(data ? { code: data.code, name: data.name, address: data.address, active: data.active, inPersonEnabled: Boolean(location), ...(data.in_person_academy_id && location ? { inPersonLocation: location } : {}) } : null, 200, origin)
     }
     if (body.action === 'get-slots' && (body.mode === 'online' || body.mode === 'presencial')) {
       let academyId: string | null = null
-      if (body.mode === 'presencial' && typeof body.academyCode === 'string') { const partner = await db.from('partner_academies').select('id,in_person_enabled').eq('code', normalizePartnerCode(body.academyCode)).eq('active', true).maybeSingle(); if (partner.error) throw partner.error; if (!partner.data) return fail('partner_not_found', 404, origin); if (!partner.data.in_person_enabled) return json([], 200, origin); academyId = partner.data.id }
+      if (body.mode === 'presencial' && typeof body.academyCode === 'string') { const resolvedCode = await resolvePartnerCode(body.academyCode); if (!resolvedCode) return fail('partner_not_found', 404, origin); const partner = await db.from('partner_academies').select('id,in_person_enabled').eq('code', resolvedCode).eq('active', true).maybeSingle(); if (partner.error) throw partner.error; if (!partner.data) return fail('partner_not_found', 404, origin); if (!partner.data.in_person_enabled) return json([], 200, origin); academyId = partner.data.id }
       const { data, error } = await db.rpc('get_available_slots', { p_mode: body.mode, p_academy: academyId }); if (error) throw error
       return json((data ?? []).map((slot) => ({ id: slot.id, mode: slot.mode, startsAt: slot.starts_at, endsAt: slot.ends_at })), 200, origin)
     }
@@ -45,7 +61,10 @@ Deno.serve(async (request) => {
       let originKind: 'partner' | 'direct' = 'direct'
       let location: { name: string; address: string } | null = null
       if (input.academyCode) {
-        const partner = await db.from('partner_academies').select('id,name,address,in_person_enabled,in_person_academy_id,in_person_location:in_person_academy_id(name,address,active,in_person_enabled)').eq('code', normalizePartnerCode(String(input.academyCode))).eq('active', true).maybeSingle()
+        if (typeof input.academyCode !== 'string') return fail('invalid_request', 400, origin)
+        const resolvedCode = await resolvePartnerCode(input.academyCode)
+        if (!resolvedCode) return fail('partner_not_found', 404, origin)
+        const partner = await db.from('partner_academies').select('id,name,address,in_person_enabled,in_person_academy_id,in_person_location:in_person_academy_id(name,address,active,in_person_enabled)').eq('code', resolvedCode).eq('active', true).maybeSingle()
         if (partner.error) throw partner.error
         if (!partner.data) return fail('partner_not_found', 404, origin)
         location = partnerLocation(partner.data)
@@ -65,7 +84,7 @@ Deno.serve(async (request) => {
       const slot = data.availability_slots as unknown as { starts_at: string; partner_academies: { name: string; address: string } | null } | null
       const payment = data.reservation_payments as unknown as { plan_code: string }[] | null
       if (!patient || !slot) throw new Error('confirmation_payload_missing')
-      const originLabel = data.origin_kind === 'partner' ? `Origem da consulta: ${data.origin_name}` : data.origin_kind === 'direct' ? 'Origem da consulta: Agendamento direto — link do nutricionista' : 'Origem da consulta: Origem não identificada (reserva anterior sem origem registrada)'
+      const originLabel = data.origin_kind === 'partner' ? 'Origem da consulta: link de unidade' : data.origin_kind === 'direct' ? 'Origem da consulta: Agendamento direto — link do nutricionista' : 'Origem da consulta: Origem não identificada (reserva anterior sem origem registrada)'
       const message = paymentConfirmationMessage({ patient, startsAt: slot.starts_at, mode: data.mode, planCode: payment?.[0]?.plan_code, unitName: slot.partner_academies?.name, unitAddress: slot.partner_academies?.address, referrerName: data.referrer_name, originLabel })
       return json({ status: 'confirmed', whatsappUrl: `https://wa.me/${nutritionistWhatsApp()}?text=${encodeURIComponent(message)}` }, 200, origin)
     }

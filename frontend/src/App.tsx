@@ -34,11 +34,11 @@ export default function App() {
   const [partner, setPartner] = useState<PartnerAcademy | null>(null); const [partnerReady, setPartnerReady] = useState(false)
   const [mode, setMode] = useState<BookingMode>('online'); const [slots, setSlots] = useState<Slot[]>([]); const [selected, setSelected] = useState<Slot | null>(null); const [selectedDay, setSelectedDay] = useState<string | null>(null)
   const [stage, setStage] = useState<'plan'|'slots'|'form'|'confirmation'>('plan'); const [reservation, setReservation] = useState<Reservation | null>(null); const [selectedPlan, setSelectedPlan] = useState<PlanCode | null>(null); const [error, setError] = useState('')
-  const code = useMemo(() => new URLSearchParams(window.location.search).get('unidade'), [])
+  const code = useMemo(() => { const params = new URLSearchParams(window.location.search); return params.get('u') ?? params.get('unidade') }, [])
   const paymentReservationId = useMemo(() => { const search = new URLSearchParams(window.location.search); return search.get('pagamento') === 'success' ? search.get('reserva') : null }, [])
   const [paymentReturnError, setPaymentReturnError] = useState('')
   const onlineOnly = partner?.inPersonEnabled === false || Boolean(code && partnerReady && !partner)
-  const youFitQr = Boolean(code && partner?.code === 'youfit-santissimo')
+  const youFitQr = Boolean(code && (partner?.showFridaySchedule || partner?.code === 'youfit-santissimo'))
   const bookingQr = Boolean(code && partner)
   const location = { unitName: partner?.inPersonLocation?.name ?? partner?.name, unitAddress: partner?.inPersonLocation?.address ?? partner?.address }
   const form = useForm<FormValues>({ resolver: zodResolver(identitySchema) as never, defaultValues: { name: '', email: '', phone: '', birthDate: '', age: undefined, referrerName: '', consentBooking: false, consentSharing: false } })

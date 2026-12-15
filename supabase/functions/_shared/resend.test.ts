@@ -81,10 +81,10 @@ Deno.test('sends patient and clinic confirmations with appointment unit', async 
       if (!payload.html.includes('João &lt;Professor&gt;') || payload.html.includes('Academia:')) throw new Error('missing escaped referrer HTML')
       const link = payload.text.match(/https:\/\/wa\.me\/\S+/)?.[0]
       const message = new URL(link!).searchParams.get('text')!
-      if (!message.includes('Origem da consulta: Labudega loja 1') || !message.includes('Encaminhado por: João <Professor>') || message.includes('Academia:')) throw new Error('missing origin/referrer in WhatsApp link')
+      if (!message.includes('Origem da consulta: link de unidade') || message.includes('Labudega loja 1') || !message.includes('Encaminhado por: João <Professor>') || message.includes('Academia:')) throw new Error('missing private origin/referrer in WhatsApp link')
     }
     if (patientPayload.text.replace(/https:\/\/wa\.me\/\S+/, '').includes('Origem da consulta:')) throw new Error('patient email body must omit origin')
-    if (!clinicPayload.text.includes('Origem da consulta: Labudega loja 1') || !clinicPayload.html.includes('Origem da consulta: Labudega loja 1')) throw new Error('clinic email must display origin')
+    if (!clinicPayload.text.includes('Origem da consulta: 1') || !clinicPayload.html.includes('Origem da consulta: 1')) throw new Error('clinic email must display origin')
     if (!clinicPayload.text.includes('Plataforma: Zoom') || clinicPayload.text.includes('Unidade: Consultório próprio')) throw new Error('expected Zoom for clinic')
     if (!clinicPayload.text.includes('Telefone: (21) 98888-7777')) throw new Error('expected patient phone for clinic')
     if (!clinicPayload.text.includes('Nascimento: 15/05/1994')) throw new Error('expected birth date for clinic')

@@ -22,6 +22,7 @@ const formatDateTime = (value: string) => new Intl.DateTimeFormat('pt-BR', { dat
 const formatBirthDate = (value: string | null) => value ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`)) : 'Não informado'
 const display = (value: string | null) => value?.trim() || 'Não informado'
 const emailOriginLabel = (value: string) => value.replace(/^Origem da consulta: Labudega loja ([12])$/i, 'Origem da consulta: $1')
+const whatsappOriginLabel = (value: string) => /^(Origem da consulta: Agendamento direto|Origem da consulta: Origem não identificada)/i.test(value) ? value : 'Origem da consulta: link de unidade'
 
 export function formatFollowUpPlan(planCode: string) {
   if (planCode === 'consulta_mensal') return 'Consulta Mensal (30 dias)'
@@ -52,7 +53,7 @@ export function createWhatsAppConfirmationLink(input: ConfirmationEmailInput) {
     `Modalidade: ${input.mode}`,
     `Data e horário: ${dateTime}`,
     ...referralLines(input),
-    input.originLabel,
+    whatsappOriginLabel(input.originLabel),
     `Reserva: ${input.reservationId}`,
   ].join('\n')
   return `https://wa.me/${professionalNumber}?text=${encodeURIComponent(message)}`
