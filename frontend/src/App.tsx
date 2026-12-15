@@ -34,7 +34,11 @@ export default function App() {
   const [partner, setPartner] = useState<PartnerAcademy | null>(null); const [partnerReady, setPartnerReady] = useState(false)
   const [mode, setMode] = useState<BookingMode>('online'); const [slots, setSlots] = useState<Slot[]>([]); const [selected, setSelected] = useState<Slot | null>(null); const [selectedDay, setSelectedDay] = useState<string | null>(null)
   const [stage, setStage] = useState<'plan'|'slots'|'form'|'confirmation'>('plan'); const [reservation, setReservation] = useState<Reservation | null>(null); const [selectedPlan, setSelectedPlan] = useState<PlanCode | null>(null); const [error, setError] = useState('')
-  const code = useMemo(() => { const params = new URLSearchParams(window.location.search); return params.get('u') ?? params.get('unidade') }, [])
+  const code = useMemo(() => {
+    const params = new URLSearchParams(window.location.search)
+    const savedCode = window.history.state?.bookingLegacyUnit
+    return params.get('u') ?? params.get('unidade') ?? (typeof savedCode === 'string' ? savedCode : null)
+  }, [])
   const paymentReservationId = useMemo(() => { const search = new URLSearchParams(window.location.search); return search.get('pagamento') === 'success' ? search.get('reserva') : null }, [])
   const [paymentReturnError, setPaymentReturnError] = useState('')
   const onlineOnly = partner?.inPersonEnabled === false || Boolean(code && partnerReady && !partner)
@@ -42,6 +46,19 @@ export default function App() {
   const bookingQr = Boolean(code && partner)
   const location = { unitName: partner?.inPersonLocation?.name ?? partner?.name, unitAddress: partner?.inPersonLocation?.address ?? partner?.address }
   const form = useForm<FormValues>({ resolver: zodResolver(identitySchema) as never, defaultValues: { name: '', email: '', phone: '', birthDate: '', age: undefined, referrerName: '', consentBooking: false, consentSharing: false } })
+  useEffect(() => {
+    const url = new URL(window.location.href)
+    const legacyCode = url.searchParams.get('unidade') ?? window.history.state?.bookingLegacyUnit
+    if (typeof legacyCode !== 'string' || !legacyCode) return
+    const saveLegacyCode = () => {
+      const current = new URL(window.location.href)
+      current.searchParams.delete('unidade')
+      window.history.replaceState({ ...window.history.state, bookingLegacyUnit: legacyCode }, '', `${current.pathname}${current.search}${current.hash}`)
+    }
+    saveLegacyCode()
+    window.addEventListener('hashchange', saveLegacyCode)
+    return () => window.removeEventListener('hashchange', saveLegacyCode)
+  }, [])
   const loadSlots = async (next: BookingMode) => { if (next === 'presencial' && onlineOnly) return; setMode(next); setSelected(null); setSelectedDay(null); setError(''); try { const availableSlots = (await gateway.getSlots(next, partner?.code)).filter(slot => !isHiddenOnlineSlot(slot)); setSlots(availableSlots); setSelectedDay(availableSlots[0] ? slotDayKey(availableSlots[0].startsAt) : null) } catch (e) { setError(bookingErrorMessage((e as { code?: string }).code || 'service_unavailable')) } }
   useEffect(() => { gateway.getPartner(code).then(setPartner).catch(() => setPartner(null)).finally(() => setPartnerReady(true)) }, [code])
   useEffect(() => {
