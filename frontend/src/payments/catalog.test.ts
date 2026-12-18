@@ -6,6 +6,7 @@ describe('resolvePlan', () => {
     expect(resolvePlan('consulta_trimensal', 'team-caetano')).toMatchObject({
       code: 'consulta_trimensal',
       unitAmountCents: 20_000,
+      title: 'Plano Consulta Trimensal',
       discountOrigin: 'team-caetano',
     })
   })

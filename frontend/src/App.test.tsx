@@ -32,6 +32,16 @@ test('renders the Nutri Broow brand for prospective patients', async () => {
   expect(screen.queryByText('Nutrição que acompanha')).not.toBeInTheDocument()
 })
 
+test('shows the applicable price without identifying a special offer', async () => {
+  window.history.replaceState({}, '', '/?unidade=team-caetano')
+  partnerLookup.mockResolvedValue({ code: 'team-caetano', name: 'Team Caetano', address: '', active: true, inPersonEnabled: true })
+  render(<App />)
+  await screen.findByText('Team Caetano')
+  const card = screen.getByRole('button', { name: /Plano Consulta Trimensal.*R\$ 200,00/ })
+  expect(within(card).queryByText(/desconto|parceiros|exclusivo/i)).not.toBeInTheDocument()
+  expect(card).not.toHaveClass('partner-plan')
+})
+
 test('identifies the academy consulting room and its address in the QR heading', async () => {
   window.history.replaceState({}, '', '/?unidade=youfit-santissimo')
   partnerLookup.mockResolvedValue({ code: 'youfit-santissimo', name: 'Academia YouFit Santíssimo', address: 'Estr. dos Sete Riachos, 50', active: true, inPersonEnabled: true })

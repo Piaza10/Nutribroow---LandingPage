@@ -27,7 +27,6 @@ export const resolvePlan = (code: PlanCode, partnerCode?: string | null): Checko
   if (code === 'consulta_trimensal' && partnerCode === 'team-caetano') {
     return {
       ...regularPlans[code],
-      title: 'Plano Consulta Trimensal (com desconto de parceiros)',
       unitAmountCents: 20_000,
       discountOrigin: 'team-caetano',
     }
