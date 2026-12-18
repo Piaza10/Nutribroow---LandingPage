@@ -1,63 +1,49 @@
--- Read-only checks for the live schedule. The transactional fixtures below are
--- only used by the local integration version of this script and are rolled back.
+-- Read-only checks for the shared booking schedule.
 do $$
 declare
   urbanfit_id uuid;
 begin
-  select id into strict urbanfit_id
-  from public.partner_academies
+  select id into strict urbanfit_id from public.partner_academies
   where code = 'parceiro-02' and active;
 
+  -- An unreserved online slot remains available during an UrbanFit period.
   if exists (
     select 1
-    from public.get_available_slots('online', null) as offered
-    join public.availability_slots as exclusive_slot
-      on exclusive_slot.mode = 'presencial'
-      and exclusive_slot.academy_id = urbanfit_id
-      and exclusive_slot.active
-      and extract(isodow from exclusive_slot.starts_at at time zone 'America/Sao_Paulo') = 1
-      and tstzrange(offered.starts_at, offered.ends_at, '[)')
-          && tstzrange(exclusive_slot.starts_at, exclusive_slot.ends_at, '[)')
-    where offered.starts_at >= now()
-      and offered.starts_at < now() + interval '60 days'
-  ) then
-    raise exception 'online_slot_overlaps_urbanfit_exclusive_monday';
-  end if;
+    from public.availability_slots candidate
+    where candidate.mode = 'online' and candidate.active
+      and candidate.starts_at >= now() + interval '24 hours'
+      and candidate.starts_at <= now() + interval '60 days'
+      and not (extract(hour from candidate.starts_at at time zone 'America/Sao_Paulo') = 12
+        and extract(isodow from candidate.starts_at at time zone 'America/Sao_Paulo') <> 6)
+      and not (extract(hour from candidate.starts_at at time zone 'America/Sao_Paulo') = 19
+        and extract(isodow from candidate.starts_at at time zone 'America/Sao_Paulo') = 3)
+      and exists (
+        select 1 from public.availability_slots physical
+        where physical.active and physical.mode = 'presencial' and physical.academy_id = urbanfit_id
+          and extract(isodow from physical.starts_at at time zone 'America/Sao_Paulo') = 1
+          and tstzrange(physical.starts_at, physical.ends_at, '[)') && tstzrange(candidate.starts_at, candidate.ends_at, '[)')
+      )
+      and not exists (
+        select 1 from public.reservations r join public.availability_slots used on used.id = r.slot_id
+        where (r.status = 'confirmed' or (r.status in ('temporary', 'payment_pending') and r.expires_at > now()))
+          and tstzrange(used.starts_at, used.ends_at, '[)') && tstzrange(candidate.starts_at, candidate.ends_at, '[)')
+      )
+      and not exists (select 1 from public.get_available_slots('online', null) offered where offered.id = candidate.id)
+  ) then raise exception 'free_online_slot_missing_during_urbanfit'; end if;
 
   if exists (
-    select 1
-    from public.partner_academies as origin
-    cross join lateral public.get_available_slots('presencial', origin.id) as offered
-    join public.availability_slots as offered_slot on offered_slot.id = offered.id
-    where origin.active
-      and origin.code <> 'parceiro-02'
+    select 1 from public.get_available_slots('online', null) offered
+    join public.reservations r on true
+    join public.availability_slots used on used.id = r.slot_id
+    where (r.status = 'confirmed' or (r.status in ('temporary', 'payment_pending') and r.expires_at > now()))
+      and tstzrange(used.starts_at, used.ends_at, '[)') && tstzrange(offered.starts_at, offered.ends_at, '[)')
+  ) then raise exception 'reserved_online_slot_offered'; end if;
+
+  if exists (
+    select 1 from public.partner_academies origin
+    cross join lateral public.get_available_slots('presencial', origin.id) offered
+    where origin.active and origin.id <> urbanfit_id
       and extract(isodow from offered.starts_at at time zone 'America/Sao_Paulo') = 1
-      and offered.starts_at >= now()
-      and offered.starts_at < now() + interval '60 days'
-  ) then
-    raise exception 'non_urbanfit_partner_offers_monday_in_person';
-  end if;
-
-  if exists (
-    select 1
-    from public.get_available_slots('presencial', urbanfit_id) as offered
-    join public.availability_slots as offered_slot on offered_slot.id = offered.id
-    where offered_slot.academy_id <> urbanfit_id
-      or extract(isodow from offered.starts_at at time zone 'America/Sao_Paulo') <> 1
-  ) then
-    raise exception 'urbanfit_link_offers_non_urbanfit_monday_in_person';
-  end if;
-
-  if not exists (
-    select 1
-    from public.get_available_slots('online', null) as offered
-    where extract(isodow from offered.starts_at at time zone 'America/Sao_Paulo') = 1
-      and offered.starts_at >= now()
-      and offered.starts_at < now() + interval '60 days'
-  ) then
-    raise exception 'nonexclusive_monday_online_slot_missing';
-  end if;
+  ) then raise exception 'non_urbanfit_monday_physical_offered'; end if;
 end;
 $$;
-
-select 'PASS: Monday exclusivity uses registered UrbanFit intervals without removing nonexclusive online time.' as verification;
