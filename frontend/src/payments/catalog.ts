@@ -23,8 +23,9 @@ const regularPlans: Record<PlanCode, Omit<CheckoutPlan, 'discountOrigin'>> = {
   },
 }
 
-export const resolvePlan = (code: PlanCode, partnerCode?: string | null): CheckoutPlan => {
-  if (code === 'consulta_trimensal' && partnerCode === 'team-caetano') {
+export const resolvePlan = (code: PlanCode, partnerCode?: string | null, trimestralAmountCents?: number): CheckoutPlan => {
+  const reducedPrice = trimestralAmountCents === undefined ? partnerCode === 'team-caetano' : trimestralAmountCents === 20_000
+  if (code === 'consulta_trimensal' && reducedPrice) {
     return {
       ...regularPlans[code],
       unitAmountCents: 20_000,

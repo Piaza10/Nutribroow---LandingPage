@@ -42,9 +42,9 @@ Deno.serve(async (request) => {
       if (error) throw error
       const location = data ? partnerLocation(data) : null
       if (data && privateLinkToken.test(body.code.trim().toLowerCase())) {
-        return json({ code: body.code.trim().toLowerCase(), name: location?.name ?? 'Unidade de atendimento', address: location?.address ?? '', active: true, inPersonEnabled: Boolean(location), showFridaySchedule: data.code === 'youfit-santissimo', ...(location ? { inPersonLocation: location } : {}) }, 200, origin)
+        return json({ code: body.code.trim().toLowerCase(), name: location?.name ?? 'Unidade de atendimento', address: location?.address ?? '', active: true, inPersonEnabled: Boolean(location), trimestralAmountCents: data.code === 'team-caetano' ? 20000 : 25000, showFridaySchedule: data.code === 'youfit-santissimo', ...(location ? { inPersonLocation: location } : {}) }, 200, origin)
       }
-      return json(data ? { code: data.code, name: data.name, address: data.address, active: data.active, inPersonEnabled: Boolean(location), ...(data.in_person_academy_id && location ? { inPersonLocation: location } : {}) } : null, 200, origin)
+      return json(data ? { code: data.code, name: data.name, address: data.address, active: data.active, inPersonEnabled: Boolean(location), trimestralAmountCents: data.code === 'team-caetano' ? 20000 : 25000, ...(data.in_person_academy_id && location ? { inPersonLocation: location } : {}) } : null, 200, origin)
     }
     if (body.action === 'get-slots' && (body.mode === 'online' || body.mode === 'presencial')) {
       let academyId: string | null = null
